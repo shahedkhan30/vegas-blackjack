@@ -41,6 +41,7 @@ function phoneQr(): Plugin {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [react(), tailwindcss(), phoneQr()],
   server: { host: '0.0.0.0', port: PORT, strictPort: true },
   preview: { host: '0.0.0.0', port: PORT, strictPort: true },
