@@ -3,6 +3,7 @@ import { fmtUsd } from '../engine/money';
 import type { Card, Cents, LeakCategory, PlayerMove, Rules } from '../engine/types';
 import { movePastTense, moveLabel, recommendedMove } from './basicStrategy';
 import { dealerBustProbability, INSURANCE_HOUSE_EDGE, moveEV } from './evCalculator';
+import { indexPlay } from './indexPlays';
 
 export interface CoachCopy {
   verdict: string;
@@ -31,6 +32,8 @@ export interface MoveEvalInput {
   canSurrender: boolean;
   chosen: PlayerMove;
   betCents: Cents;
+  /** Set only when the Pro Count HUD is on: enables the I18 index plays the HUD displays. */
+  trueCount?: number | null;
 }
 
 export type UpcardClass = 'Bust Card' | 'Weak Card' | 'Power Card';
@@ -62,10 +65,12 @@ export function categorize(optimal: PlayerMove, chosen: PlayerMove, cards: reado
   if (optimal === 'double') return 'Under-Doubling';
   const t = handTotal(cards);
   if (t.soft && !isPair(cards)) return 'Soft Hand Trap';
-  const v = cardValue(up.rank);
-  if (optimal === 'stand' && v >= 2 && v <= 6) return 'Ignoring Dealer Bust Card';
   if (chosen === 'stand' || chosen === 'surrender') return 'Bust Fear';
-  return 'Ignoring Dealer Bust Card';
+  const v = cardValue(up.rank);
+  // Drew to a stiff the dealer was likely to bust against.
+  if (optimal === 'stand' && chosen === 'hit' && v >= 2 && v <= 6) return 'Ignoring Dealer Bust Card';
+  // Hit/doubled/split a hand the chart stands on (17 v A, 10,10 v 10), or doubled/split where a plain hit was right.
+  return 'Overplaying the Hand';
 }
 
 function reasonFor(optimal: PlayerMove, chosen: PlayerMove, cards: readonly Card[], up: Card, rules: Rules): string {
@@ -113,6 +118,33 @@ export function evaluateMove(input: MoveEvalInput): Evaluation {
   const evCtx = { cards, up, h17: rules.hitSoft17, das: rules.doubleAfterSplit };
   const handLabel = describeHand(cards);
   const upLabel = upcardLabel(up);
+  const tc = input.trueCount;
+  const index = tc === null || tc === undefined ? null : indexPlay(input, tc);
+  if (index && tc !== null && tc !== undefined) {
+    // Count deviation shown on the HUD: grade against it so the HUD and the coach never disagree.
+    if (chosen === index.move) {
+      return { correct: true, chosenLabel: moveLabel(chosen), optimalLabel: moveLabel(index.move), leakCents: 0, category: null, copy: null, sharp: null, handLabel, upLabel };
+    }
+    // Infinite-deck EV can't price a count edge, so only a move that is also worse than basic (HIT) costs $.
+    const leak = chosen === optimal ? 0 : Math.max(0, moveEV(evCtx, optimal) - moveEV(evCtx, chosen));
+    const leakCents = Math.round(leak * betCents);
+    const tcText = `${tc >= 0 ? '+' : ''}${tc.toFixed(1)}`;
+    return {
+      correct: false,
+      chosenLabel: moveLabel(chosen),
+      optimalLabel: moveLabel(index.move),
+      leakCents,
+      category: chosen === optimal ? 'Missed Count Index' : categorize(optimal, chosen, cards, up),
+      sharp: null,
+      handLabel,
+      upLabel,
+      copy: {
+        verdict: `You ${movePastTense(chosen)} on ${handLabel} → Count says: ${moveLabel(index.move)}`,
+        anchor: `Dealer shows ${upLabel} and True Count is ${tcText}. ${index.label.replace('I18: ', 'Index play: ')}. A ten-rich shoe makes your hit card likelier to bust you.`,
+        evLine: leakCents > 0 ? evDollarLine(leakCents, betCents) : 'Index play (Illustrious 18). Basic strategy alone would hit.',
+      },
+    };
+  }
   if (chosen === optimal) {
     let sharp: Evaluation['sharp'] = null;
     const t = handTotal(cards);
@@ -147,6 +179,10 @@ export interface InsuranceEvalInput {
   /** Pro Count HUD on: insurance becomes correct at True Count >= +3 (Illustrious 18 #1). */
   proCount: boolean;
   trueCount: number;
+  /** False when the stack can't cover the insurance stake: declining is then forced, never a mistake. Default true. */
+  canTake?: boolean;
+  /** Player holds a natural on a 6:5 table (plain insurance, no Even Money). */
+  playerNatural?: boolean;
 }
 
 export function insuranceIsCorrect(proCount: boolean, trueCount: number): boolean {
@@ -154,13 +190,16 @@ export function insuranceIsCorrect(proCount: boolean, trueCount: number): boolea
 }
 
 export function evaluateInsurance(input: InsuranceEvalInput): Evaluation {
-  const shouldTake = insuranceIsCorrect(input.proCount, input.trueCount);
+  const canTake = input.canTake !== false;
+  const shouldTake = canTake && insuranceIsCorrect(input.proCount, input.trueCount);
   const name = input.evenMoney ? 'Even Money' : 'Insurance';
   const stake = input.evenMoney ? Math.floor(input.betCents / 2) : input.insuranceCents;
   const edgeCents = Math.round(stake * INSURANCE_HOUSE_EDGE);
   const chosenLabel = input.took ? name.toUpperCase() : 'DECLINE';
   const optimalLabel = shouldTake ? name.toUpperCase() : 'DECLINE';
-  const base = { chosenLabel, optimalLabel, handLabel: input.evenMoney ? 'Blackjack' : 'Insurance offer', upLabel: 'A' };
+  const natural = input.evenMoney || !!input.playerNatural;
+  const base = { chosenLabel, optimalLabel, handLabel: natural ? 'Blackjack' : 'Insurance offer', upLabel: 'A' };
+  if (!canTake && !input.took) return { ...base, correct: true, leakCents: 0, category: null, copy: null, sharp: null };
   if (input.took === shouldTake) {
     const sharp =
       !input.took && edgeCents >= 500
@@ -203,11 +242,17 @@ export interface TiltInput {
   rules: Rules;
   /** Short-stack ALL-IN bets are forced, never tilt. */
   forced: boolean;
+  /** Pro Count HUD on: raising into a positive count (TC >= +2) is a bet ramp, not tilt. */
+  proCount?: boolean;
+  trueCount?: number;
 }
+
+export const BET_RAMP_TRUE_COUNT = 2;
 
 /** Flags any raise right after a losing round (Martingale-style chase). */
 export function evaluateTilt(input: TiltInput): Evaluation | null {
   if (input.forced || input.lastNetCents === null || input.lastNetCents >= 0) return null;
+  if (input.proCount && (input.trueCount ?? 0) >= BET_RAMP_TRUE_COUNT) return null;
   if (input.newBetCents <= input.prevBetCents) return null;
   const raise = input.newBetCents - input.prevBetCents;
   const leakCents = Math.round((raise * input.rules.houseEdgePct) / 100);

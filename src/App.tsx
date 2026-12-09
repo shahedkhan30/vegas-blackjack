@@ -126,18 +126,26 @@ export default function App() {
     dispatch({ type: 'SHOT_CLOCK_EXPIRED', seq: store.getState().seq }),
   );
 
-  const cheatDisabled = state.settings.trainingMode === 'hard' && roundActive(state);
+  // The reducer has already settled the round while the dealer's cards are still flipping. Until the
+  // reveal ends, the round is live as far as the player can see: no sheets (which would spoil the
+  // result or unlock reset/rules early), no bet edits.
+  const revealing = reveal.animating;
+  const cheatDisabled = revealing || (state.settings.trainingMode === 'hard' && roundActive(state));
   const cardW = Math.round(Math.max(44, Math.min(68, vp.w * 0.16, vp.h * 0.088)));
+  const clockTotalMs = state.settings.shotClockSeconds * 1000;
+  const openSheet = (name: Exclude<SheetName, null>) => {
+    if (!revealing) setSheet(name);
+  };
 
   let bottom: React.ReactNode;
-  if (reveal.animating) {
+  if (revealing) {
     bottom = <div className="flex h-[56px] items-center justify-center text-[12px] font-bold uppercase tracking-[0.24em] text-white/45">Dealer's turn…</div>;
   } else if (state.phase === 'insurance') {
-    bottom = <InsuranceModal state={state} onDecide={decideInsurance} />;
+    bottom = <InsuranceModal state={state} onDecide={decideInsurance} clockMs={clockMs} clockTotalMs={clockTotalMs} />;
   } else if (state.phase === 'playing') {
-    bottom = <ActionBar avail={avail} onMove={move} hint={hint} clockMs={clockMs} clockTotalMs={state.settings.shotClockSeconds * 1000} />;
+    bottom = <ActionBar avail={avail} onMove={move} hint={hint} clockMs={clockMs} clockTotalMs={clockTotalMs} />;
   } else if (state.round?.complete && !editingBet) {
-    bottom = <SettledBar state={state} onRebetDeal={deal} onChangeBet={() => setEditingBet(true)} onOpenSettings={() => setSheet('settings')} />;
+    bottom = <SettledBar state={state} onSetBet={setBet} onRebetDeal={deal} onChangeBet={() => setEditingBet(true)} onOpenSettings={() => openSheet('settings')} />;
   } else {
     bottom = <BetControls state={state} onSetBet={setBet} onDeal={deal} onOpenSettings={() => setSheet('settings')} />;
   }
@@ -148,19 +156,21 @@ export default function App() {
         state={state}
         displayCashCents={shownCash}
         cheatDisabled={cheatDisabled}
+        sheetsLocked={revealing}
         onSound={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { sound: !state.settings.sound } })}
-        onScore={() => setSheet('score')}
-        onCheat={() => !cheatDisabled && setSheet('cheat')}
-        onSettings={() => setSheet('settings')}
+        onScore={() => openSheet('score')}
+        onCheat={() => !cheatDisabled && openSheet('cheat')}
+        onSettings={() => openSheet('settings')}
       />
       <Table
         state={state}
         reveal={reveal}
         cardW={cardW}
+        viewportW={vp.w}
         onDismissCoach={() => dispatch({ type: 'DISMISS_COACH' })}
         onBetTap={() => setBet(Math.max(0, state.betCents - 5000))}
-        onOpenDrill={() => setSheet('drill')}
-        bettingEditable={state.phase === 'betting' && (editingBet || !state.round?.complete)}
+        onOpenDrill={() => openSheet('drill')}
+        bettingEditable={!revealing && state.phase === 'betting' && (editingBet || !state.round?.complete)}
       />
       <footer className="obsidian relative flex shrink-0 flex-col justify-end border-t border-gold/20 px-3 pb-2 pt-2">{bottom}</footer>
 
@@ -173,11 +183,12 @@ export default function App() {
       {sheet === 'settings' && (
         <SettingsDrawer
           state={state}
+          revealing={revealing}
           onClose={() => setSheet(null)}
           onSettings={(patch) => dispatch({ type: 'UPDATE_SETTINGS', patch })}
-          onRules={(rulesId) => dispatch({ type: 'SET_RULES', rulesId })}
+          onRules={(rulesId) => !revealing && dispatch({ type: 'SET_RULES', rulesId })}
           onReset={() => {
-            if (dispatch({ type: 'RESET_BANKROLL', entropy: cryptoEntropy() })) {
+            if (!revealing && dispatch({ type: 'RESET_BANKROLL', entropy: cryptoEntropy() })) {
               setEditingBet(true);
               setSheet(null);
               setToast('Bankroll reset to $10,000.');

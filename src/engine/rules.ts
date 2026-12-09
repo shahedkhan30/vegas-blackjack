@@ -1,3 +1,4 @@
+import { fmtUsd } from './money';
 import type { Cents, Rules, RulesetId } from './types';
 
 export const STARTING_BANKROLL_CENTS: Cents = 1_000_000;
@@ -57,6 +58,17 @@ export function blackjackWinCents(betCents: Cents, rules: Rules): Cents {
   return Math.floor((betCents * rules.blackjackPays.num) / rules.blackjackPays.den);
 }
 
+/** True on 3:2 tables. Even Money exists only there: a 6:5 natural vs an Ace gets plain insurance. */
+export function paysThreeToTwo(rules: Rules): boolean {
+  return rules.blackjackPays.num * 2 === rules.blackjackPays.den * 3;
+}
+
+/** Label for the max-bet preset: "Max $1K", or the real cap when cash is under $1,000. */
+export function maxPresetLabel(maxAffordableCents: Cents): string {
+  if (maxAffordableCents >= MAX_BET_CENTS) return 'Max $1K';
+  return `Max $${(maxAffordableCents / 100).toLocaleString('en-US')}`;
+}
+
 /**
  * A bet is valid when:
  *  - cash >= $250: a $50 multiple in [$250, $1,000] and <= cash;
@@ -76,6 +88,14 @@ export function isValidBet(betCents: Cents, cashCents: Cents): boolean {
 
 export function isShortStack(cashCents: Cents): boolean {
   return cashCents > 0 && cashCents < MIN_BET_CENTS;
+}
+
+/** Amber warning when a full-size bet leaves too little behind to double or split it. */
+export function reserveNote(cashCents: Cents, betCents: Cents): string | null {
+  if (isShortStack(cashCents) || !isValidBet(betCents, cashCents)) return null;
+  const left = cashCents - betCents;
+  if (left >= betCents) return null;
+  return `Leaves ${fmtUsd(left)}: won't cover a Double or Split`;
 }
 
 /** Closest valid bet to `desired` for the given cash (0 when broke, the whole stack when short). */

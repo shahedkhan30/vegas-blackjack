@@ -6,6 +6,7 @@ import {
   MAX_BET_CENTS,
   MIN_BET_CENTS,
   normalizeBet,
+  paysThreeToTwo,
   RULESETS,
   STARTING_BANKROLL_CENTS,
   BET_STEP_CENTS,
@@ -142,6 +143,53 @@ export function currentTrueCount(state: GameState): number {
   return currentRunningCount(state) / decks;
 }
 
+/** What the dealer reveal has put on screen so far (from useDealerReveal). */
+export interface RevealView {
+  shownCount: number;
+  holeShown: boolean;
+}
+
+export interface TableView {
+  /** Cards drawn from the shoe that the player has seen dealt (hole card included, face down). */
+  dealtCount: number;
+  runningCount: number;
+  trueCount: number;
+  decksLeft: number;
+}
+
+/**
+ * Shoe meter and count HUD as the player can see them. The reducer settles the dealer's turn
+ * instantly, so mid-reveal the shoe already holds dealer hit cards that are not on screen yet,
+ * and the hole card may still be face down even though state.holeRevealed is true.
+ */
+export function tableView(state: GameState, view: RevealView): TableView {
+  const unshownDraws = Math.max(0, state.dealer.length - Math.max(2, view.shownCount));
+  const dealtCount = Math.max(0, state.shoe.next - (state.dealer.length > 2 ? unshownDraws : 0));
+  const hole = state.dealer.length >= 2 && (!state.holeRevealed || !view.holeShown) ? state.dealer[1] : null;
+  const rc = runningCount(state.shoe.cards, dealtCount, hole);
+  const decksLeft = Math.max(0, state.shoe.cards.length - dealtCount) / 52;
+  return { dealtCount, runningCount: rc, trueCount: rc / Math.max(0.5, decksLeft), decksLeft };
+}
+
+export interface InsuranceOffer {
+  /** 3:2 natural vs Ace: the offer is Even Money (1:1 now). */
+  evenMoney: boolean;
+  /** Player holds a natural (on 6:5 the offer is plain insurance). */
+  playerNatural: boolean;
+  insuranceCents: Cents;
+  /** The stack can cover the stake (Even Money costs nothing up front). */
+  affordable: boolean;
+}
+
+export function insuranceOffer(state: GameState): InsuranceOffer {
+  const hand = state.hands[0];
+  const playerNatural = !!hand && isNatural(hand.cards);
+  const evenMoney = playerNatural && paysThreeToTwo(rulesOf(state));
+  const insuranceCents = hand ? Math.floor(hand.betCents / 2) : 0;
+  const affordable = evenMoney || (insuranceCents > 0 && state.cashCents >= insuranceCents);
+  return { evenMoney, playerNatural, insuranceCents, affordable };
+}
+
 export interface Avail {
   ok: boolean;
   reason?: string;
@@ -253,7 +301,8 @@ function setBet(state: GameState, bet: Cents): GameState {
   if (!Number.isInteger(bet) || bet < 0) return state;
   const cash = state.cashCents;
   if (cash < MIN_BET_CENTS) {
-    if (bet !== 0 && bet !== cash) return state;
+    // Short stack (or $0): the only legal bet is the whole stack, so the felt can't be cleared into a soft-lock.
+    if (bet !== cash) return state;
   } else if (bet % BET_STEP_CENTS !== 0 || bet > MAX_BET_CENTS || bet > cash) {
     return state;
   }
@@ -305,7 +354,10 @@ function deal(state: GameState, seq: number, entropy: readonly number[]): GameSt
   const rules = rulesOf(state);
 
   let s: GameState = { ...state, coach: null, sharp: null, shoeSummary: null };
-  if (state.shoe.next >= state.shoe.cutAt || state.shoe.cards.length - state.shoe.next < 30) {
+  const reshuffle = state.shoe.next >= state.shoe.cutAt || state.shoe.cards.length - state.shoe.next < 30;
+  // The count the bet was sized on: the previous round is fully exposed; a reshuffle starts at 0.
+  const betTrueCount = reshuffle ? 0 : currentTrueCount(state);
+  if (reshuffle) {
     s.shoeSummary = { shuffleNo: state.shoe.shuffleNo, finalRunningCount: runningCount(state.shoe.cards, state.shoe.next) };
     s.shoe = newShoe(rules.decks, rules.penetration, entropy, state.shoe.shuffleNo + 1);
   }
@@ -346,6 +398,8 @@ function deal(state: GameState, seq: number, entropy: readonly number[]): GameSt
     lastNetCents: state.lastRoundNetCents,
     rules,
     forced: state.cashCents < MIN_BET_CENTS,
+    proCount: state.settings.proCountHud,
+    trueCount: betTrueCount,
   });
   if (tilt) s = recordLeakOnly(s, tilt);
 
@@ -356,10 +410,12 @@ function deal(state: GameState, seq: number, entropy: readonly number[]): GameSt
 function openRound(s: GameState): GameState {
   const up = s.dealer[0];
   const playerBJ = isNatural(s.hands[0].cards);
-  if (up.rank === 1) {
+  // Ace up: offer insurance only if the player can actually take it (Even Money is always takeable).
+  // A stack that can't cover the half-bet stake skips straight to the peek, so the spot can never lock.
+  if (up.rank === 1 && insuranceOffer(s).affordable) {
     return { ...s, phase: 'insurance', round: { ...s.round!, insurance: { ...s.round!.insurance, offered: true } } };
   }
-  if (up.rank >= 10) {
+  if (up.rank === 1 || up.rank >= 10) {
     const dealerBJ = isNatural(s.dealer);
     s = { ...s, round: { ...s.round!, dealerPeeked: true, dealerBlackjack: dealerBJ } };
     if (dealerBJ) return settleAgainstDealerBlackjack(s);
@@ -397,17 +453,19 @@ function insurance(state: GameState, seq: number, take: boolean): GameState {
   if (state.phase !== 'insurance' || seq !== state.seq || !roundActive(state)) return state;
   const hand = state.hands[0];
   const bet = hand.betCents;
-  const playerBJ = isNatural(hand.cards);
-  const insCents = Math.floor(bet / 2);
-  if (take && !playerBJ && (insCents <= 0 || state.cashCents < insCents)) return state;
+  const offer = insuranceOffer(state);
+  const insCents = offer.insuranceCents;
+  if (take && !offer.affordable) return state;
 
   const ev = evaluateInsurance({
-    evenMoney: playerBJ,
+    evenMoney: offer.evenMoney,
+    playerNatural: offer.playerNatural,
     took: take,
     betCents: bet,
     insuranceCents: insCents,
     proCount: state.settings.proCountHud,
     trueCount: currentTrueCount(state),
+    canTake: offer.affordable,
   });
   const rec = recordDecision(state, ev, spotKey(state), true);
   if (rec.blocked) return rec.state;
@@ -415,10 +473,10 @@ function insurance(state: GameState, seq: number, take: boolean): GameState {
 
   const dealerBJ = isNatural(s.dealer);
   const round = s.round!;
-  const ins = { ...round.insurance, decided: true, evenMoney: playerBJ && take, takenCents: take && !playerBJ ? insCents : 0 };
+  const ins = { ...round.insurance, decided: true, evenMoney: offer.evenMoney && take, takenCents: take && !offer.evenMoney ? insCents : 0 };
   s = { ...s, round: { ...round, dealerPeeked: true, dealerBlackjack: dealerBJ, insurance: ins } };
 
-  if (playerBJ) {
+  if (offer.evenMoney) {
     if (take) {
       s = withHand(s, 0, { ...hand, done: true, outcome: 'evenMoney', netCents: bet });
       s = { ...s, cashCents: s.cashCents + 2 * bet };
@@ -427,6 +485,8 @@ function insurance(state: GameState, seq: number, take: boolean): GameState {
     return dealerBJ ? settleAgainstDealerBlackjack(s) : payNatural(s);
   }
 
+  // Plain insurance, including a 6:5 natural (no Even Money there): the side bet settles first,
+  // then the natural pushes a dealer blackjack or is paid 6:5.
   let cash = s.cashCents;
   let insNet = 0;
   if (take) {
@@ -439,6 +499,7 @@ function insurance(state: GameState, seq: number, take: boolean): GameState {
   }
   s = { ...s, cashCents: cash, round: { ...s.round!, insurance: { ...s.round!.insurance, netCents: insNet } } };
   if (dealerBJ) return settleAgainstDealerBlackjack(s);
+  if (offer.playerNatural) return payNatural(s);
   return { ...s, phase: 'playing' };
 }
 
@@ -529,7 +590,8 @@ function recordDecision(state: GameState, ev: Evaluation, key: string, isInsuran
       stats = { ...stats, sharpPlays: stats.sharpPlays + 1 };
     }
   }
-  const coach = state.coach?.blocked ? null : state.coach;
+  // A sharp pill replaces any earlier coach card (e.g. a Tilt card from the deal) so they never stack.
+  const coach = state.coach?.blocked || sharp ? null : state.coach;
   return { state: { ...state, stats, log, coach, sharp, nextId }, blocked: false };
 }
 
@@ -550,6 +612,7 @@ function move(state: GameState, seq: number, m: PlayerMove): GameState {
     canSurrender: avail.surrender.ok,
     chosen: m,
     betCents: hand.betCents,
+    trueCount: state.settings.proCountHud ? currentTrueCount(state) : null,
   });
   const rec = recordDecision(state, ev, spotKey(state));
   if (rec.blocked) return rec.state;

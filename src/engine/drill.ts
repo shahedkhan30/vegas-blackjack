@@ -1,6 +1,6 @@
 import { evaluateInsurance, evaluateMove, type Evaluation } from '../strategy/feedbackEngine';
-import { isNatural, isPair } from './hand';
-import { MIN_BET_CENTS } from './rules';
+import { describeHand, isNatural, isPair } from './hand';
+import { MIN_BET_CENTS, paysThreeToTwo } from './rules';
 import { randomInt, type Rng } from './shoe';
 import type { Card, PlayerMove, Rank, Rules, Suit } from './types';
 
@@ -91,6 +91,16 @@ export function generateDrillSpot(rng: Rng, id: number): DrillSpot {
   return { id, kind, cards, up: card(rng, up) };
 }
 
+/** Prompt under the drill cards. Respects True Felt (hideTotals): no hand total printed. */
+export function drillPrompt(spot: DrillSpot, rules: Rules, hideTotals: boolean): string {
+  if (spot.kind === 'insurance') {
+    if (!isNatural(spot.cards)) return 'Insurance?';
+    return paysThreeToTwo(rules) ? 'Even Money?' : 'Blackjack (pays 6:5). Insurance?';
+  }
+  const up = spot.up.rank === 1 ? 'A' : String(Math.min(10, spot.up.rank));
+  return hideTotals ? `Your move vs ${up}` : `${describeHand(spot.cards)} vs ${up}`;
+}
+
 export function drillChoices(spot: DrillSpot, rules: Rules): DrillChoice[] {
   if (spot.kind === 'insurance') return ['decline', 'insurance'];
   const out: DrillChoice[] = ['hit', 'stand', 'double'];
@@ -101,8 +111,11 @@ export function drillChoices(spot: DrillSpot, rules: Rules): DrillChoice[] {
 
 export function gradeDrill(spot: DrillSpot, choice: DrillChoice, rules: Rules): Evaluation {
   if (spot.kind === 'insurance') {
+    const natural = isNatural(spot.cards);
     return evaluateInsurance({
-      evenMoney: isNatural(spot.cards),
+      // 6:5 tables never offer Even Money: a natural there faces plain insurance.
+      evenMoney: natural && paysThreeToTwo(rules),
+      playerNatural: natural,
       took: choice === 'insurance',
       betCents: MIN_BET_CENTS,
       insuranceCents: MIN_BET_CENTS / 2,

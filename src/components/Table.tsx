@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { currentRunningCount, currentTrueCount, rulesOf } from '../engine/gameReducer';
-import { handTotal, totalLabel } from '../engine/hand';
-import { fmtUsd } from '../engine/money';
-import { decksRemaining } from '../engine/shoe';
+import { availableMoves, rulesOf, tableView, type TableView } from '../engine/gameReducer';
+import { totalLabel } from '../engine/hand';
+import { fmtShort, fmtUsd } from '../engine/money';
+import { MIN_BET_CENTS } from '../engine/rules';
 import type { GameState, PlayerHand } from '../engine/types';
 import { dealerBustProbability } from '../strategy/evCalculator';
+import { indexPlay } from '../strategy/indexPlays';
+import { cardOffset, fanWidth, handsLayout } from '../ui/layout';
 import { ChipStack } from './ChipStack';
 import { CoachCard } from './CoachCard';
 import { PlayingCard } from './PlayingCard';
@@ -13,13 +15,14 @@ interface Props {
   state: GameState;
   reveal: { shownCount: number; holeShown: boolean; animating: boolean };
   cardW: number;
+  viewportW: number;
   onDismissCoach: () => void;
   onBetTap: () => void;
   onOpenDrill: () => void;
   bettingEditable: boolean;
 }
 
-export function Table({ state, reveal, cardW, onDismissCoach, onBetTap, onOpenDrill, bettingEditable }: Props) {
+export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, onOpenDrill, bettingEditable }: Props) {
   const rules = rulesOf(state);
   const roundId = state.round?.id ?? 0;
   const settled = !!state.round?.complete && !reveal.animating;
@@ -27,24 +30,30 @@ export function Table({ state, reveal, cardW, onDismissCoach, onBetTap, onOpenDr
   const up = state.dealer[0];
   const coachVisible = !!state.coach;
   const ringUp = !!state.coach?.ringUpcard && !!up;
+  // Shoe meter and count show only what the player has seen, never cards the reveal hasn't flipped yet.
+  const view = tableView(state, reveal);
+  const pro = state.settings.proCountHud;
+  const flag = pro ? indexFlag(state, view) : null;
 
   return (
-    <div className="felt felt-noise relative flex min-h-0 flex-1 flex-col">
+    <div className="felt relative flex min-h-0 flex-1 flex-col">
       {/* Dealer zone */}
       <div className="relative flex-none px-3 pt-1.5">
-        <div className="flex h-7 items-start justify-between">
-          <div className="flex items-center gap-1.5">
+        <div className="flex h-7 items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <button
               onClick={onOpenDrill}
-              className="flex h-7 min-w-[44px] items-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft active:bg-gold/20"
+              disabled={reveal.animating}
+              aria-label="Tough Hands Drill"
+              className="relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] active:bg-gold/20 disabled:opacity-40"
             >
               Drill
             </button>
-            {state.settings.proCountHud && <CountHud state={state} />}
+            {pro && <CountHud view={view} />}
           </div>
-          <ShoeMeter state={state} />
+          <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} />
         </div>
-        <div className="flex flex-col items-center">
+        <div className="mt-1 flex flex-col items-center">
           <div className="flex items-end justify-center" style={{ minHeight: Math.round(cardW * 1.4) }}>
             {state.dealer.slice(0, Math.max(2, reveal.shownCount)).map((card, i) => {
               const isHole = i === 1;
@@ -58,15 +67,16 @@ export function Table({ state, reveal, cardW, onDismissCoach, onBetTap, onOpenDr
             })}
             {state.dealer.length === 0 && <div className="text-[11px] uppercase tracking-[0.25em] text-white/25">Dealer</div>}
           </div>
-          <div className="mt-1 flex h-5 items-center gap-1.5">
+          <div className="mt-1 flex h-5 items-center gap-1.5 whitespace-nowrap">
             {state.dealer.length > 0 && !hideTotals && (
-              <Pill>{reveal.holeShown ? totalLabel(state.dealer.slice(0, reveal.shownCount)) : totalLabel([state.dealer[0]])}</Pill>
+              <Pill>{reveal.holeShown ? totalLabel(state.dealer.slice(0, reveal.shownCount), settled) : totalLabel([state.dealer[0]])}</Pill>
             )}
             {state.settings.trainingMode === 'guided' && up && !reveal.holeShown && (
               <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
                 ~{Math.round(dealerBustProbability(up, rules.hitSoft17) * 100)}% Bust
               </span>
             )}
+            {flag && <span className="rounded-full border border-amber-300/40 bg-black/50 px-2 py-0.5 text-[10px] font-bold text-amber-300">{flag}</span>}
           </div>
         </div>
       </div>
@@ -87,25 +97,41 @@ export function Table({ state, reveal, cardW, onDismissCoach, onBetTap, onOpenDr
 
       {/* Player zone */}
       <div className="flex-none px-2 pb-2">
-        <PlayerHands state={state} cardW={cardW} settled={settled} hideTotals={hideTotals} />
+        <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} />
       </div>
     </div>
   );
 }
 
-function Pill({ children, tone = 'dark' }: { children: React.ReactNode; tone?: 'dark' | 'gold' }) {
+/** The I18 deviation for the current spot, from the same rule the coach grades with. */
+function indexFlag(state: GameState, view: TableView): string | null {
+  if (state.phase === 'insurance') return view.trueCount >= 3 ? 'I18: Insure at TC ≥ +3' : null;
+  if (state.phase !== 'playing') return null;
+  const hand = state.hands[state.activeHand];
+  const up = state.dealer[0];
+  if (!hand || hand.done || !up) return null;
+  const avail = availableMoves(state);
+  const play = indexPlay(
+    { cards: hand.cards, up, rules: rulesOf(state), canDouble: avail.double.ok, canSplit: avail.split.ok, canSurrender: avail.surrender.ok },
+    view.trueCount,
+  );
+  return play?.label ?? null;
+}
+
+function Pill({ children, tone = 'dark', compact = false }: { children: React.ReactNode; tone?: 'dark' | 'gold'; compact?: boolean }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold tabular ${tone === 'gold' ? 'bg-gold text-black' : 'bg-black/45 text-white/90'}`}>
+    <span
+      className={`whitespace-nowrap rounded-full font-bold tabular ${compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[12px]'} ${tone === 'gold' ? 'bg-gold text-black' : 'bg-black/45 text-white/90'}`}
+    >
       {children}
     </span>
   );
 }
 
-function ShoeMeter({ state }: { state: GameState }) {
-  const { shoe } = state;
-  const pct = Math.min(1, shoe.next / shoe.cutAt);
+function ShoeMeter({ dealt, cutAt }: { dealt: number; cutAt: number }) {
+  const pct = cutAt > 0 ? Math.max(0, Math.min(1, dealt / cutAt)) : 0;
   return (
-    <div className="flex items-center gap-1.5" aria-label={`Shoe ${shoe.next} of ${shoe.cutAt} cards to the cut card`}>
+    <div className="flex shrink-0 items-center gap-1.5" aria-label={`Shoe ${dealt} of ${cutAt} cards to the cut card`}>
       <div className="text-right text-[9px] font-semibold uppercase leading-tight tracking-wider text-white/40">
         Shoe
         <br />
@@ -119,27 +145,13 @@ function ShoeMeter({ state }: { state: GameState }) {
   );
 }
 
-function CountHud({ state }: { state: GameState }) {
-  const rc = currentRunningCount(state);
-  const tc = currentTrueCount(state);
-  const decks = decksRemaining(state.shoe);
-  const hand = state.hands[state.activeHand];
-  let flag: string | null = null;
-  if (state.phase === 'insurance' && tc >= 3) flag = 'I18: Insure at TC ≥ +3';
-  else if (state.phase === 'playing' && hand && state.dealer[0]) {
-    const t = handTotal(hand.cards);
-    const upV = Math.min(10, state.dealer[0].rank);
-    if (!t.soft && t.total === 16 && upV === 10 && tc >= 0) flag = 'I18: Stand 16 v 10 (TC ≥ 0)';
-    if (!t.soft && t.total === 12 && upV === 3 && tc >= 2) flag = 'I18: Stand 12 v 3 (TC ≥ +2)';
-    if (!t.soft && t.total === 15 && upV === 10 && tc >= 4) flag = 'I18: Stand 15 v 10 (TC ≥ +4)';
-  }
+function CountHud({ view }: { view: TableView }) {
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   return (
-    <div className="flex h-7 items-center gap-1.5 rounded-full bg-black/40 px-2 text-[10px] font-bold tabular text-sky-200">
-      <span>RC {sign(rc)}</span>
-      <span>TC {sign(Math.round(tc * 10) / 10)}</span>
-      <span className="text-white/40">{decks.toFixed(1)}d</span>
-      {flag && <span className="text-amber-300">{flag}</span>}
+    <div className="flex h-7 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/40 px-2 text-[10px] font-bold tabular text-sky-200">
+      <span>RC {sign(view.runningCount)}</span>
+      <span>TC {sign(Math.round(view.trueCount * 10) / 10)}</span>
+      <span className="text-white/40">{view.decksLeft.toFixed(1)}d</span>
     </div>
   );
 }
@@ -187,7 +199,8 @@ function MidCenter({ state, settled, bettingEditable, onBetTap }: { state: GameS
   }
   const live = round && !round.complete;
   const amount = live ? round.initialBetCents : state.betCents;
-  const editable = state.phase === 'betting' && bettingEditable;
+  // Chips come off the felt $50 at a time only at a full stack: a short stack's bet is always ALL-IN.
+  const editable = state.phase === 'betting' && bettingEditable && state.cashCents >= MIN_BET_CENTS;
   return (
     <button
       onClick={editable ? onBetTap : undefined}
@@ -208,7 +221,8 @@ function SharpPill({ state }: { state: GameState }) {
     const t = setTimeout(() => setVisibleId(null), 1200);
     return () => clearTimeout(t);
   }, [state.sharp?.id]);
-  if (!state.sharp || visibleId !== state.sharp.id) return null;
+  // Never stack on a coach card: the coach owns the top of the felt.
+  if (!state.sharp || visibleId !== state.sharp.id || state.coach) return null;
   return (
     <div className="pointer-events-none absolute inset-x-0 top-1 z-30 flex justify-center">
       <div className="pop-in rounded-full border border-emerald-300/50 bg-emerald-700/90 px-3 py-1 text-[12px] font-bold text-emerald-50 shadow-lg">
@@ -239,15 +253,14 @@ function resultBadge(h: PlayerHand): { text: string; cls: string } | null {
   }
 }
 
-function PlayerHands({ state, cardW, settled, hideTotals }: { state: GameState; cardW: number; settled: boolean; hideTotals: boolean }) {
+function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: GameState; cardW: number; viewportW: number; settled: boolean; hideTotals: boolean }) {
   const hands = state.hands;
   const roundId = state.round?.id ?? 0;
   const multi = hands.length > 1;
   const live = !!state.round && !state.round.complete;
-  const avail = 359;
-  const slotW = multi ? Math.floor((avail - (hands.length - 1) * 4) / hands.length) : avail;
-  const w = multi ? Math.min(Math.round(cardW * 0.74), slotW - 8, 46) : cardW;
-  const h = Math.round(w * 1.4);
+  const layout = handsLayout(viewportW, hands.length, cardW);
+  const w = layout.cardW;
+  const h = layout.cardH;
   const lastBetHidden = !live && !settled;
 
   if (hands.length === 0) {
@@ -257,18 +270,23 @@ function PlayerHands({ state, cardW, settled, hideTotals }: { state: GameState; 
     <div className="flex items-end justify-center gap-1" style={{ minHeight: h + 46 }}>
       {hands.map((hand, hi) => {
         const n = hand.cards.length;
-        const maxOffset = multi ? Math.round(w * 0.36) : Math.round(w * 0.55);
-        const offset = n > 1 ? Math.min(maxOffset, Math.floor((slotW - 6 - w) / (n - 1))) : 0;
-        const width = w + Math.max(0, n - 1) * offset;
+        const offset = cardOffset(layout, n, multi);
+        const width = fanWidth(layout, n, multi);
         const active = live && state.phase === 'playing' && hi === state.activeHand && multi;
         const badge = settled ? resultBadge(hand) : null;
-        const t = handTotal(hand.cards);
+        const showBadge = !!badge && !lastBetHidden;
         const dim = settled && (hand.outcome === 'bust' || hand.outcome === 'lose' || hand.outcome === 'surrender');
+        const total = !hideTotals && (
+          <Pill tone={active ? 'gold' : 'dark'} compact={multi}>
+            {totalLabel(hand.cards, hand.done || settled)}
+          </Pill>
+        );
+        const badgeEl = showBadge && <span className={`pop-in inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular ${badge.cls}`}>{badge.text}</span>;
         return (
           <div
             key={`${roundId}-h-${hi}`}
             className={`flex flex-col items-center rounded-xl px-1 pb-1 pt-1.5 transition-shadow ${active ? 'active-hand-ring bg-gold/5' : ''}`}
-            style={{ width: multi ? slotW : undefined }}
+            style={{ width: multi ? layout.slotW : undefined }}
           >
             <div className="relative" style={{ width, height: h }}>
               {hand.cards.map((card, ci) => (
@@ -277,14 +295,28 @@ function PlayerHands({ state, cardW, settled, hideTotals }: { state: GameState; 
                 </div>
               ))}
             </div>
-            <div className="mt-1 flex h-5 items-center gap-1">
-              {!hideTotals && <Pill tone={active ? 'gold' : 'dark'}>{t.total > 21 ? 'BUST' : totalLabel(hand.cards)}</Pill>}
-              {multi && <span className="text-[10px] font-bold text-gold-soft tabular">{fmtUsd(hand.betCents)}</span>}
-              {!multi && hand.doubled && <span className="text-[10px] font-bold text-gold-soft">2×</span>}
-            </div>
-            <div className="mt-0.5 h-5">
-              {badge && !lastBetHidden && <span className={`pop-in inline-block rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular ${badge.cls}`}>{badge.text}</span>}
-            </div>
+            {multi ? (
+              // Split boxes are narrow: total on its own line, then the wager, which the result badge replaces at settlement.
+              <>
+                <div className="mt-1 flex h-5 items-center">{total}</div>
+                <div className="mt-0.5 flex h-5 items-center whitespace-nowrap">
+                  {badgeEl || (
+                    <span className="text-[10.5px] font-bold text-gold-soft tabular">
+                      {layout.slotW < 100 ? fmtShort(hand.betCents) : fmtUsd(hand.betCents)}
+                      {hand.doubled ? ' · 2×' : ''}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-1 flex h-5 items-center gap-1 whitespace-nowrap">
+                  {total}
+                  {hand.doubled && <span className="text-[10px] font-bold text-gold-soft">2×</span>}
+                </div>
+                <div className="mt-0.5 h-5">{badgeEl}</div>
+              </>
+            )}
           </div>
         );
       })}

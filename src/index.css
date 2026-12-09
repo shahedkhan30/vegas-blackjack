@@ -87,15 +87,15 @@ button:disabled {
   }
 }
 
+/* One multi-layer background (noise dots over the emerald spotlight), so no later rule can wipe the gradients. */
 .felt {
-  background:
+  background-color: #051a13;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
     radial-gradient(ellipse 90% 70% at 50% 38%, rgba(30, 110, 78, 0.55) 0%, rgba(11, 59, 43, 0) 70%),
     radial-gradient(ellipse at 50% 45%, #0b3b2b 0%, #082c20 55%, #051a13 100%);
-}
-
-.felt-noise {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 3px 3px;
+  background-size: 3px 3px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
 }
 
 .obsidian {

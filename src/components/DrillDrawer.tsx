@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { drillChoices, generateDrillSpot, gradeDrill, type DrillChoice, type DrillSpot } from '../engine/drill';
-import { describeHand, isNatural } from '../engine/hand';
+import { drillChoices, drillPrompt, generateDrillSpot, gradeDrill, type DrillChoice, type DrillSpot } from '../engine/drill';
 import { cryptoEntropy, xoshiro128ss } from '../engine/shoe';
 import type { Evaluation } from '../strategy/feedbackEngine';
 import type { GameState, Rules } from '../engine/types';
@@ -43,8 +42,7 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
     setResult(null);
   };
   const choices = drillChoices(spot, rules);
-  const prompt =
-    spot.kind === 'insurance' ? (isNatural(spot.cards) ? 'Even Money?' : 'Insurance?') : `${describeHand(spot.cards)} vs ${spot.up.rank === 1 ? 'A' : Math.min(10, spot.up.rank)}`;
+  const prompt = drillPrompt(spot, rules, state.settings.hideTotals);
 
   return (
     <Sheet title="Tough Hands Drill" onClose={onClose} tall>

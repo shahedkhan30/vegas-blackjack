@@ -58,7 +58,7 @@ export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props)
   );
 }
 
-function ShotClockBar({ ms, total }: { ms: number; total: number }) {
+export function ShotClockBar({ ms, total }: { ms: number; total: number }) {
   const pct = Math.max(0, Math.min(1, ms / total));
   const late = ms === 0;
   return (
@@ -70,5 +70,21 @@ function ShotClockBar({ ms, total }: { ms: number; total: number }) {
         {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}
       </span>
     </div>
+  );
+}
+
+/** Zero-height variant for sheets: a strip along the top edge plus a corner readout (parent must be relative). */
+export function ShotClockStrip({ ms, total }: { ms: number; total: number }) {
+  const pct = Math.max(0, Math.min(1, ms / total));
+  const late = ms === 0;
+  return (
+    <>
+      <div className="absolute inset-x-0 top-0 h-[3px] bg-white/10">
+        <div className={`h-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ width: `${pct * 100}%`, transition: 'width 100ms linear' }} />
+      </div>
+      <span className={`absolute right-2.5 top-2 text-[11px] font-bold tabular ${late ? 'text-rose-400' : 'text-white/60'}`}>
+        {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}
+      </span>
+    </>
   );
 }

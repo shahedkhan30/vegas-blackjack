@@ -1,4 +1,4 @@
-import { BET_STEP_CENTS, isShortStack, isValidBet, MAX_BET_CENTS, MIN_BET_CENTS, normalizeBet } from '../engine/rules';
+import { BET_STEP_CENTS, isShortStack, isValidBet, MAX_BET_CENTS, maxPresetLabel, MIN_BET_CENTS, normalizeBet, reserveNote } from '../engine/rules';
 import { fmtUsd } from '../engine/money';
 import type { GameState } from '../engine/types';
 import { Chip } from './ChipStack';
@@ -56,7 +56,7 @@ export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) 
   const presets: { label: string; value: number; disabled?: boolean }[] = [
     { label: 'Min $250', value: MIN_BET_CENTS },
     { label: '$500', value: 50000, disabled: maxAffordable < 50000 },
-    { label: 'Max $1K', value: maxAffordable, disabled: maxAffordable < MAX_BET_CENTS && maxAffordable === MIN_BET_CENTS },
+    { label: maxPresetLabel(maxAffordable), value: maxAffordable, disabled: maxAffordable < MAX_BET_CENTS && maxAffordable === MIN_BET_CENTS },
     { label: 'Rebet', value: rebet },
     { label: 'Clear', value: 0 },
   ];
@@ -92,16 +92,36 @@ export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) 
       <button
         onClick={onDeal}
         disabled={!valid}
-        className={`${btn} min-h-[54px] w-full bg-gradient-to-b from-gold-soft to-gold text-[17px] tracking-wide text-black shadow-[0_6px_20px_rgba(201,164,76,0.3)]`}
+        className={`${btn} flex min-h-[54px] w-full flex-col items-center justify-center bg-gradient-to-b from-gold-soft to-gold text-[17px] tracking-wide text-black shadow-[0_6px_20px_rgba(201,164,76,0.3)]`}
       >
         {valid ? `DEAL ${fmtUsd(bet)}` : bet === 0 ? 'PLACE A BET' : bet < MIN_BET_CENTS ? `MIN $250 (${fmtUsd(bet)})` : `MAX ${fmtUsd(maxAffordable)}`}
+        {valid && <ReserveNote cash={cash} bet={bet} />}
       </button>
     </div>
   );
 }
 
+/** Shown inside the deal button, so it costs no height. */
+function ReserveNote({ cash, bet }: { cash: number; bet: number }) {
+  const note = reserveNote(cash, bet);
+  if (!note) return null;
+  return <span className="mt-0.5 block text-[10.5px] font-bold tracking-normal text-[#7a2d00]">{note}</span>;
+}
+
 /** After settlement: one tap to rebet at Vegas speed, or change the bet. */
-export function SettledBar({ state, onRebetDeal, onChangeBet, onOpenSettings }: { state: GameState; onRebetDeal: () => void; onChangeBet: () => void; onOpenSettings: () => void }) {
+export function SettledBar({
+  state,
+  onSetBet,
+  onRebetDeal,
+  onChangeBet,
+  onOpenSettings,
+}: {
+  state: GameState;
+  onSetBet: (cents: number) => void;
+  onRebetDeal: () => void;
+  onChangeBet: () => void;
+  onOpenSettings: () => void;
+}) {
   const cash = state.cashCents;
   if (cash === 0) {
     return <BetControls state={state} onSetBet={() => {}} onDeal={() => {}} onOpenSettings={onOpenSettings} />;
@@ -111,11 +131,16 @@ export function SettledBar({ state, onRebetDeal, onChangeBet, onOpenSettings }: 
   return (
     <div className="flex flex-col gap-1.5">
       <button
-        onClick={onRebetDeal}
-        disabled={!isValidBet(bet, cash)}
-        className={`${btn} min-h-[56px] w-full bg-gradient-to-b from-gold-soft to-gold text-[17px] tracking-wide text-black shadow-[0_6px_20px_rgba(201,164,76,0.3)]`}
+        onClick={() => {
+          // A short stack always deals its whole stack, whatever bet an older save carried.
+          if (short && bet !== cash) onSetBet(cash);
+          onRebetDeal();
+        }}
+        disabled={!short && !isValidBet(bet, cash)}
+        className={`${btn} flex min-h-[56px] w-full flex-col items-center justify-center bg-gradient-to-b from-gold-soft to-gold text-[17px] tracking-wide text-black shadow-[0_6px_20px_rgba(201,164,76,0.3)]`}
       >
         {short ? `ALL-IN ${fmtUsd(cash)} & DEAL` : `REBET ${fmtUsd(bet)} & DEAL`}
+        {!short && <ReserveNote cash={cash} bet={bet} />}
       </button>
       {!short && (
         <button onClick={onChangeBet} className={`${btn} w-full bg-white/[0.07] text-[14px] text-white/85`}>

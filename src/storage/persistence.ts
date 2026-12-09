@@ -1,5 +1,5 @@
 import { createInitialState, defaultSettings, emptyLeaks, emptyStats, sanitizeSettings, STATE_VERSION } from '../engine/gameReducer';
-import { RULESETS } from '../engine/rules';
+import { isValidBet, MIN_BET_CENTS, normalizeBet, RULESETS } from '../engine/rules';
 import { LEAK_CATEGORIES, type Card, type GameState, type PlayerHand } from '../engine/types';
 
 export const STORAGE_KEY = 'vegas-blackjack:state';
@@ -50,13 +50,22 @@ export function validateState(x: unknown): x is GameState {
   if (x.phase !== 'betting' && x.phase !== 'insurance' && x.phase !== 'playing') return false;
   const shoe = x.shoe;
   if (!isObj(shoe) || !Array.isArray(shoe.cards) || shoe.cards.length !== 312 || !shoe.cards.every(isCard)) return false;
-  if (!isInt(shoe.next) || shoe.next < 0 || shoe.next > shoe.cards.length || !isInt(shoe.cutAt) || !isInt(shoe.shuffleNo)) return false;
+  if (!isInt(shoe.next) || shoe.next < 0 || shoe.next > shoe.cards.length || !isInt(shoe.shuffleNo)) return false;
+  if (!isInt(shoe.cutAt) || shoe.cutAt <= 0 || shoe.cutAt > shoe.cards.length) return false;
   if (!Array.isArray(x.dealer) || !x.dealer.every(isCard)) return false;
   if (!Array.isArray(x.hands) || !x.hands.every(isHand) || x.hands.length > 4) return false;
   if (!isInt(x.activeHand) || x.activeHand < 0) return false;
+  if (typeof x.holeRevealed !== 'boolean') return false;
   if (x.round !== null) {
     const r = x.round;
-    if (!isObj(r) || typeof r.complete !== 'boolean' || !isInt(r.id) || !isInt(r.startCashCents) || !isObj(r.insurance)) return false;
+    if (!isObj(r) || typeof r.complete !== 'boolean' || !isInt(r.id) || !isInt(r.startCashCents)) return false;
+    if (!isInt(r.initialBetCents) || r.initialBetCents < 0 || !isInt(r.netCents)) return false;
+    if (typeof r.dealerPeeked !== 'boolean' || typeof r.dealerBlackjack !== 'boolean') return false;
+    const ins = r.insurance;
+    if (!isObj(ins) || typeof ins.offered !== 'boolean' || typeof ins.decided !== 'boolean' || typeof ins.evenMoney !== 'boolean') return false;
+    if (!isInt(ins.takenCents) || ins.takenCents < 0 || !isInt(ins.netCents)) return false;
+    // A settled round only ever rests in the betting phase; anything else would leave every button dead.
+    if (r.complete && x.phase !== 'betting') return false;
     if (!r.complete) {
       // A live round must have cards and a valid active box.
       if (x.hands.length === 0 || x.dealer.length < 2 || x.activeHand >= x.hands.length) return false;
@@ -69,8 +78,25 @@ export function validateState(x: unknown): x is GameState {
   return true;
 }
 
+/**
+ * Between rounds the bet must be one the bet controls can deal. Older saves could hold a short
+ * stack with a $0 bet (a soft-lock); a short stack's only bet is its whole stack.
+ */
+function healBet(s: GameState): GameState {
+  if (s.phase !== 'betting' || (s.round && !s.round.complete)) return s;
+  const cash = s.cashCents;
+  let bet = s.betCents;
+  if (cash < MIN_BET_CENTS) bet = cash;
+  else if (bet !== 0 && !isValidBet(bet, cash)) bet = normalizeBet(bet, cash);
+  return bet === s.betCents ? s : { ...s, betCents: bet };
+}
+
 /** Fill fields added after a save was written, without trusting unknown keys. */
 function normalize(s: GameState): GameState {
+  return healBet(normalizeFields(s));
+}
+
+function normalizeFields(s: GameState): GameState {
   const stats = { ...emptyStats(), ...s.stats };
   const leaks = emptyLeaks();
   for (const c of LEAK_CATEGORIES) {

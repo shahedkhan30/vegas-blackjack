@@ -77,10 +77,10 @@ export function describeHand(cards: readonly Card[], allowPair = true): string {
   return `${t.soft ? 'Soft' : 'Hard'} ${t.total}`;
 }
 
-/** Total pill text: soft 18 is "8 / 18". */
-export function totalLabel(cards: readonly Card[]): string {
+/** Total pill text: soft 18 is "8 / 18" while the hand is live; a finished hand shows its final "18". */
+export function totalLabel(cards: readonly Card[], final = false): string {
   const t = handTotal(cards);
   if (t.total > 21) return 'BUST';
-  if (t.soft && t.total !== 21) return `${t.total - 10} / ${t.total}`;
+  if (t.soft && t.total !== 21 && !final) return `${t.total - 10} / ${t.total}`;
   return String(t.total);
 }

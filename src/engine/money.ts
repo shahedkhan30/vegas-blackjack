@@ -16,10 +16,11 @@ export function fmtUsd(cents: Cents, opts: { sign?: boolean; forceCents?: boolea
 
 /** Compact: $10K, $1.5K, $950. */
 export function fmtShort(cents: Cents): string {
-  const d = cents / 100;
-  if (Math.abs(d) >= 1000) {
+  const d = Math.abs(cents) / 100;
+  if (d >= 1000) {
     const k = d / 1000;
-    return `$${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+    const body = Number.isInteger(k) ? String(k) : k.toFixed(1).replace(/\.0$/, '');
+    return `${cents < 0 ? '-' : ''}$${body}K`;
   }
   return fmtUsd(cents);
 }

@@ -6,6 +6,8 @@ interface Props {
   state: GameState;
   displayCashCents: number;
   cheatDisabled: boolean;
+  /** Dealer reveal running: Scorecard and Settings stay shut until the cards are on screen. */
+  sheetsLocked?: boolean;
   onSound: () => void;
   onScore: () => void;
   onCheat: () => void;
@@ -14,7 +16,7 @@ interface Props {
 
 const icon = 'flex h-11 w-11 items-center justify-center rounded-full text-gold-soft active:bg-white/10 disabled:text-white/20';
 
-export function TopHud({ state, displayCashCents, cheatDisabled, onSound, onScore, onCheat, onSettings }: Props) {
+export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = false, onSound, onScore, onCheat, onSettings }: Props) {
   const st = state.stats;
   const acc = st.decisions ? `${Math.round((st.correct / st.decisions) * 100)}%` : '—';
   const onFelt = state.round && !state.round.complete ? state.hands.reduce((a, h) => a + (h.netCents === null ? h.betCents : 0), 0) : 0;
@@ -39,13 +41,13 @@ export function TopHud({ state, displayCashCents, cheatDisabled, onSound, onScor
         <button className={icon} onClick={onSound} aria-label={state.settings.sound ? 'Mute sound' : 'Unmute sound'}>
           <IconSound muted={!state.settings.sound} />
         </button>
-        <button className={icon} onClick={onScore} aria-label="Scorecard">
+        <button className={icon} onClick={onScore} disabled={sheetsLocked} aria-label="Scorecard">
           <IconScore />
         </button>
         <button className={icon} onClick={onCheat} disabled={cheatDisabled} aria-label={cheatDisabled ? 'Cheat sheet (locked mid-hand in Hard Mode)' : 'Cheat sheet'}>
           <IconGrid />
         </button>
-        <button className={icon} onClick={onSettings} aria-label="Settings">
+        <button className={icon} onClick={onSettings} disabled={sheetsLocked} aria-label="Settings">
           <IconGear />
         </button>
       </nav>

@@ -11,12 +11,14 @@ interface Props {
   onSettings: (patch: Partial<Settings>) => void;
   onRules: (id: RulesetId) => void;
   onReset: () => void;
+  /** Dealer reveal still running: the round is settled in state but not on screen yet. */
+  revealing?: boolean;
 }
 
-export function SettingsDrawer({ state, onClose, onSettings, onRules, onReset }: Props) {
+export function SettingsDrawer({ state, onClose, onSettings, onRules, onReset, revealing = false }: Props) {
   const s = state.settings;
-  const midHand = roundActive(state);
-  const resettable = canResetBankroll(state);
+  const midHand = roundActive(state) || revealing;
+  const resettable = canResetBankroll(state) && !revealing;
   const lockText = resettable
     ? 'Bankroll is $0. Reset is unlocked.'
     : midHand || activeWagerCents(state) > 0

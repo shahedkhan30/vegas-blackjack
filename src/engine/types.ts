@@ -71,6 +71,8 @@ export type LeakCategory =
   | 'Insurance / Even Money Trap'
   | 'Ignoring Dealer Bust Card'
   | 'Missed Surrender'
+  | 'Overplaying the Hand'
+  | 'Missed Count Index'
   | 'Tilt Bet Jump';
 
 export const LEAK_CATEGORIES: readonly LeakCategory[] = [
@@ -81,6 +83,8 @@ export const LEAK_CATEGORIES: readonly LeakCategory[] = [
   'Insurance / Even Money Trap',
   'Ignoring Dealer Bust Card',
   'Missed Surrender',
+  'Overplaying the Hand',
+  'Missed Count Index',
   'Tilt Bet Jump',
 ];
 
