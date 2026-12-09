@@ -9,15 +9,15 @@ import { recommendedMove, type StrategyContext } from './basicStrategy';
  */
 export interface IndexPlay {
   move: PlayerMove;
-  /** HUD label, e.g. "I18: Stand 16 v 10 (TC ≥ 0)". */
+  /** HUD label, e.g. "Count 0+: stand 16 vs 10". */
   label: string;
   minTrueCount: number;
 }
 
 const PLAYS: readonly { total: number; up: number; minTc: number; label: string }[] = [
-  { total: 16, up: 10, minTc: 0, label: 'I18: Stand 16 v 10 (TC ≥ 0)' },
-  { total: 15, up: 10, minTc: 4, label: 'I18: Stand 15 v 10 (TC ≥ +4)' },
-  { total: 12, up: 3, minTc: 2, label: 'I18: Stand 12 v 3 (TC ≥ +2)' },
+  { total: 16, up: 10, minTc: 0, label: 'Count 0+: stand 16 vs 10' },
+  { total: 15, up: 10, minTc: 4, label: 'Count +4: stand 15 vs 10' },
+  { total: 12, up: 3, minTc: 2, label: 'Count +2: stand 12 vs 3' },
 ];
 
 export function indexPlay(ctx: StrategyContext, trueCount: number): IndexPlay | null {

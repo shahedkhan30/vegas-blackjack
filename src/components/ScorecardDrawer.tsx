@@ -4,6 +4,13 @@ import { fmtUsd } from '../engine/money';
 import { LEAK_CATEGORIES, type GameState } from '../engine/types';
 import { Sheet } from './Sheet';
 
+/** Losses in whole dollars with a real minus sign, the way the coach and the header show them. */
+const loss = (cents: number) => (cents > 0 ? `−${fmtUsd(Math.round(cents / 100) * 100)}` : '$0');
+const signed = (cents: number) => {
+  const d = Math.round(cents / 100) * 100;
+  return d < 0 ? `−${fmtUsd(-d)}` : d > 0 ? `+${fmtUsd(d)}` : '$0';
+};
+
 export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameState; onClose: () => void; onClearStats: () => void }) {
   const st = state.stats;
   const [confirm, setConfirm] = useState(false);
@@ -16,8 +23,8 @@ export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameS
   return (
     <Sheet title="Scorecard" onClose={onClose} tall>
       <div className="grid grid-cols-2 gap-2">
-        <Kpi label="Actual P&L" value={fmtUsd(st.netCents, { sign: true })} tone={st.netCents >= 0 ? 'good' : 'bad'} sub="luck + skill" />
-        <Kpi label="Lost to mistakes" value={fmtUsd(-st.mistakeTaxCents)} tone={st.mistakeTaxCents > 0 ? 'bad' : 'good'} sub="expected $ you gave the house" />
+        <Kpi label="Won or lost" value={signed(st.netCents)} tone={signed(st.netCents) === '$0' ? undefined : st.netCents > 0 ? 'good' : 'bad'} sub="all hands so far" />
+        <Kpi label="Lost to mistakes" value={loss(st.mistakeTaxCents)} tone={st.mistakeTaxCents > 0 ? 'bad' : 'good'} sub="what wrong moves cost" />
         <Kpi label="Accuracy" value={acc === null ? '—' : `${acc}%`} tone={acc === null || acc >= 95 ? 'good' : 'bad'} sub={`${st.correct}/${st.decisions} decisions`} />
         <Kpi label="Rounds" value={String(st.roundsPlayed)} sub={`${st.handsPlayed} hands · ${fmtUsd(st.totalWageredCents)} wagered`} />
       </div>
@@ -39,7 +46,7 @@ export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameS
               <div className="flex justify-between text-[13px]">
                 <span className="text-ink/85">{l.c}</span>
                 <span className="tabular text-rose-700">
-                  {fmtUsd(l.cents)} <span className="text-ink/50">· {l.count}×</span>
+                  {loss(l.cents)} <span className="text-ink/50">· {l.count}×</span>
                 </span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink/[0.06]">
@@ -72,7 +79,7 @@ export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameS
                 <span className="font-semibold text-ink/90">
                   #{m.roundId} · {m.hand} vs {m.dealerUp}
                 </span>
-                <span className="tabular text-rose-700">-{fmtUsd(m.leakCents)}</span>
+                {m.leakCents >= 50 && <span className="tabular text-rose-700">{loss(m.leakCents)}</span>}
               </div>
               <div className="text-ink/60">
                 {m.chosen} → <span className="text-emerald-700">{m.optimal}</span> · {m.category}
@@ -121,7 +128,7 @@ function PnlRow({ label, cents }: { label: string; cents: number }) {
   return (
     <div className="flex justify-between py-0.5">
       <span className="text-ink/65">{label}</span>
-      <span className={whole > 0 ? 'text-emerald-700' : whole < 0 ? 'text-rose-700' : 'text-ink/65'}>{fmtUsd(whole, { sign: true })}</span>
+      <span className={whole > 0 ? 'text-emerald-700' : whole < 0 ? 'text-rose-700' : 'text-ink/65'}>{signed(whole)}</span>
     </div>
   );
 }

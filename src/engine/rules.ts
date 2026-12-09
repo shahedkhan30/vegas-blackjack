@@ -96,7 +96,7 @@ export function reserveNote(cashCents: Cents, betCents: Cents): string | null {
   if (isShortStack(cashCents) || !isValidBet(betCents, cashCents)) return null;
   const left = cashCents - betCents;
   if (left >= betCents) return null;
-  return `Leaves ${fmtUsd(left)}: won't cover a Double or Split`;
+  return `Leaves ${fmtUsd(left)}: won't cover a double or split`;
 }
 
 /** Closest valid bet to `desired` for the given cash (0 when broke, the whole stack when short). */

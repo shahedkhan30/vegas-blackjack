@@ -10,6 +10,8 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { Table, TOAST_MS } from './components/Table';
 import { TopHud } from './components/TopHud';
 import { availableMoves, roundActive, rulesOf } from './engine/gameReducer';
+import { fmtUsd } from './engine/money';
+import { BET_STEP_CENTS, MIN_BET_CENTS, STARTING_BANKROLL_CENTS } from './engine/rules';
 import { cryptoEntropy } from './engine/shoe';
 import type { GameState, PlayerMove } from './engine/types';
 import { recommendedMove } from './strategy/basicStrategy';
@@ -96,7 +98,7 @@ export default function App() {
   useEffect(() => {
     if (!state.shoeSummary) return;
     const rc = state.shoeSummary.finalRunningCount;
-    setToast(state.settings.proCountHud ? `Shuffled · last shoe ended RC ${rc > 0 ? '+' : ''}${rc}` : 'Shuffled · one card burned');
+    setToast(state.settings.proCountHud ? `Shuffled · last shoe's count ended at ${rc > 0 ? '+' : ''}${rc}` : 'Shuffled · one card burned');
   }, [state.shoeSummary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -122,7 +124,7 @@ export default function App() {
       : null;
 
   const deciding = (state.phase === 'playing' || state.phase === 'insurance') && !reveal.animating;
-  const clockMs = useShotClock(state.settings.shotClock && deciding, seq, !!state.coach || sheet !== null, state.settings.shotClockSeconds, () =>
+  const clockMs = useShotClock(state.settings.shotClock && deciding, seq, !!state.coach?.blocked || sheet !== null, state.settings.shotClockSeconds, () =>
     dispatch({ type: 'SHOT_CLOCK_EXPIRED', seq: store.getState().seq }),
   );
 
@@ -137,6 +139,14 @@ export default function App() {
     if (!revealing) setSheet(name);
   };
 
+  const resetBankroll = () => {
+    if (!revealing && dispatch({ type: 'RESET_BANKROLL', entropy: cryptoEntropy() })) {
+      setEditingBet(true);
+      setSheet(null);
+      setToast(`Bankroll reset to ${fmtUsd(STARTING_BANKROLL_CENTS)}.`);
+    }
+  };
+
   let bottom: React.ReactNode;
   if (revealing) {
     bottom = <div className="flex min-h-[56px] flex-1 items-center justify-center text-[14px] font-semibold text-ink/45">Dealer's turn…</div>;
@@ -145,13 +155,15 @@ export default function App() {
   } else if (state.phase === 'playing') {
     bottom = <ActionBar avail={avail} onMove={move} hint={hint} clockMs={clockMs} clockTotalMs={clockTotalMs} />;
   } else if (state.round?.complete && !editingBet) {
-    bottom = <SettledBar state={state} onSetBet={setBet} onRebetDeal={deal} onChangeBet={() => setEditingBet(true)} onOpenSettings={() => openSheet('settings')} />;
+    bottom = <SettledBar state={state} onSetBet={setBet} onRebetDeal={deal} onChangeBet={() => setEditingBet(true)} onReset={resetBankroll} />;
   } else {
-    bottom = <BetControls state={state} onSetBet={setBet} onDeal={deal} onOpenSettings={() => setSheet('settings')} />;
+    bottom = <BetControls state={state} onSetBet={setBet} onDeal={deal} onReset={resetBankroll} />;
   }
 
   return (
     <div className="app-shell">
+      {/* display: contents keeps the layout; inert keeps keyboard and screen readers out while a sheet is open. */}
+      <div className="contents" inert={sheet !== null}>
       <TopHud
         state={state}
         displayCashCents={shownCash}
@@ -159,7 +171,7 @@ export default function App() {
         sheetsLocked={revealing}
         onDrill={() => openSheet('drill')}
         onScore={() => openSheet('score')}
-        onCheat={() => !cheatDisabled && openSheet('cheat')}
+        onCheat={() => (cheatDisabled ? setToast('Cheat sheet opens between hands in Hard mode.') : openSheet('cheat'))}
         onSettings={() => openSheet('settings')}
       />
       <Table
@@ -168,12 +180,13 @@ export default function App() {
         cardW={cardW}
         viewportW={vp.w}
         onDismissCoach={() => dispatch({ type: 'DISMISS_COACH' })}
-        onBetTap={() => setBet(Math.max(0, state.betCents - 5000))}
+        onBetTap={() => setBet(state.betCents > MIN_BET_CENTS ? Math.max(MIN_BET_CENTS, state.betCents - BET_STEP_CENTS) : 0)}
         bettingEditable={!revealing && state.phase === 'betting' && (editingBet || !state.round?.complete)}
         toast={toast}
       />
       {/* A floor under the footer so the felt doesn't jump as the controls change between deal, play and reveal. */}
       <footer className="relative flex min-h-[128px] shrink-0 flex-col justify-end px-4 pb-3 pt-1 short:min-h-0 short:pb-2">{bottom}</footer>
+      </div>
 
 
       {sheet === 'settings' && (
@@ -183,13 +196,7 @@ export default function App() {
           onClose={() => setSheet(null)}
           onSettings={(patch) => dispatch({ type: 'UPDATE_SETTINGS', patch })}
           onRules={(rulesId) => !revealing && dispatch({ type: 'SET_RULES', rulesId })}
-          onReset={() => {
-            if (!revealing && dispatch({ type: 'RESET_BANKROLL', entropy: cryptoEntropy() })) {
-              setEditingBet(true);
-              setSheet(null);
-              setToast('Bankroll reset to $10,000.');
-            }
-          }}
+          onReset={resetBankroll}
         />
       )}
       {sheet === 'score' && <ScorecardDrawer state={state} onClose={() => setSheet(null)} onClearStats={() => dispatch({ type: 'CLEAR_STATS' })} />}

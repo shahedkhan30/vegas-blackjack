@@ -19,7 +19,7 @@ const NOT_THIS_HAND = new Set(['Not a pair', 'Not offered', 'After split', 'Firs
  * you can't afford stays, dimmed, with what it needs). HIT and STAND own the thumb zone.
  */
 export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props) {
-  const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-soft ring-offset-2 ring-offset-page' : '');
+  const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-ink ring-offset-2 ring-offset-page' : '');
   const secondary: { m: PlayerMove; label: string; Icon: typeof IconDouble }[] = [
     { m: 'double', label: 'Double', Icon: IconDouble },
     { m: 'split', label: 'Split', Icon: IconSplit },
@@ -29,7 +29,7 @@ export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props)
   return (
     <div className="flex flex-col gap-2.5 short:gap-2">
       {clockMs !== null && <ShotClockBar ms={clockMs} total={clockTotalMs} />}
-      <div className="flex min-h-[44px] items-center justify-center gap-2 short:min-h-[40px]">
+      <div className="flex min-h-[44px] items-center gap-2 [justify-content:safe_center] short:min-h-[40px]">
         {shown.map(({ m, label, Icon }) => {
           const a = avail[m];
           return (
@@ -38,11 +38,14 @@ export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props)
               onClick={() => onMove(m)}
               disabled={!a.ok}
               aria-label={a.ok ? label : `${label}: ${a.reason}`}
-              className={`press flex min-h-[44px] items-center gap-2 rounded-full bg-white pl-4 pr-5 short:min-h-[40px] text-[15px] font-bold text-ink shadow-[inset_0_0_0_1px_#e2e2e2] disabled:text-ink/35 ${ring(m)}`}
+              className={`press flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white pl-3 pr-4 short:min-h-[40px] text-[15px] font-bold text-ink shadow-[inset_0_0_0_1px_#e2e2e2] disabled:pl-4 disabled:text-ink/35 ${ring(m)}`}
             >
-              <Icon />
-              {label}
-              {!a.ok && a.reason && <span className="text-[11px] font-semibold text-rose-700/80">{a.reason}</span>}
+              {a.ok && <Icon />}
+              {/* A pill you can't afford says what it needs on a second line, so the row never outgrows the screen. */}
+              <span className="flex flex-col items-start leading-none">
+                {label}
+                {!a.ok && a.reason && <span className="mt-0.5 text-[11px] font-semibold text-rose-700/80">{a.reason}</span>}
+              </span>
             </button>
           );
         })}

@@ -23,10 +23,10 @@ export function PlayingCard({ card, width, faceDown = false, delayMs = 0, ring =
     >
       <div className={`flip-wrap h-full w-full ${wiggle ? 'peek-wiggle' : ''}`}>
         <div className={`flip-inner ${faceDown ? 'face-down' : ''}`}>
-          <div className="flip-face">
+          <div className="flip-face" aria-hidden={faceDown}>
             <CardFace card={card} />
           </div>
-          <div className="flip-face flip-back">
+          <div className="flip-face flip-back" aria-hidden={!faceDown}>
             <CardBack />
           </div>
         </div>

@@ -80,9 +80,9 @@ describe('press feedback', () => {
 });
 
 describe('toast', () => {
-  it('lives on the felt (clear of the Drill / shoe row) and fades out instead of vanishing', () => {
+  it('lives on the felt, under the printed rules (never on them), and fades out instead of vanishing', () => {
     expect(app).not.toMatch(/top-14 z-50/);
-    expect(components['Table.tsx']).toMatch(/top-1 z-30 flex justify-center px-4">\s*<div key={toast} role="status" className="toast-life/);
+    expect(components['Table.tsx']).toMatch(/coachVisible \? 'bottom-1' : 'top-\[calc\(var\(--print-h\)\+6px\)\]'}`}>\s*<div key={toast} role="status" className="toast-life/);
     const kf = css.slice(css.indexOf('@keyframes toast-life'), css.indexOf('.toast-life {'));
     expect(kf).toMatch(/100% \{\s*opacity: 0/);
   });

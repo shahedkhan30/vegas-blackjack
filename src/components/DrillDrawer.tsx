@@ -10,11 +10,11 @@ import { Sheet } from './Sheet';
 const LABEL: Record<DrillChoice, string> = {
   hit: 'HIT',
   stand: 'STAND',
-  double: 'DOUBLE',
-  split: 'SPLIT',
-  surrender: 'SURRENDER',
-  insurance: 'INSURANCE',
-  decline: 'DECLINE',
+  double: 'Double',
+  split: 'Split',
+  surrender: 'Surrender',
+  insurance: 'Insurance',
+  decline: 'Decline',
 };
 
 /** HIT and STAND keep their table colors in the drill, so the habit carries over. */
@@ -32,7 +32,7 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
   const [session, setSession] = useState({ tries: 0, right: 0 });
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (result) resultRef.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'end' });
   }, [result]);
 
   const choose = (c: DrillChoice) => {
@@ -51,7 +51,7 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
   const choices = drillChoices(spot, rules);
   const prompt = drillPrompt(spot, rules, state.settings.hideTotals);
   // Name the bet the way the table and the coach do: Even Money on a 3:2 natural, else Insurance.
-  const insuranceLabel = prompt === 'Even Money?' ? 'EVEN MONEY' : 'INSURANCE';
+  const insuranceLabel = prompt === 'Even money?' ? 'Even money' : 'Insurance';
 
   return (
     <Sheet title="Tough hands" onClose={onClose} tall>
@@ -111,7 +111,7 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
             </>
           )}
           <button onClick={next} className="press wide mt-3 min-h-[56px] w-full rounded-full bg-felt text-[17px] font-black text-white">
-            NEXT HAND
+            Next hand
           </button>
         </div>
       )}

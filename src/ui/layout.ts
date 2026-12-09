@@ -1,6 +1,6 @@
 /** Pure layout math for the player zone, kept out of React so it can be unit-tested. */
 
-export const PLAYER_ZONE_PADDING = 16; // px-2 on each side of the player zone
+export const PLAYER_ZONE_PADDING = 48; // the felt's mx-3 plus the player zone's px-3, on both sides
 export const SLOT_GAP = 4; // gap-1 between split boxes
 export const SLOT_INNER_PAD = 8; // px-1 on each side of a split box
 

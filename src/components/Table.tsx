@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { availableMoves, rulesOf, tableView, type TableView } from '../engine/gameReducer';
-import { totalLabel } from '../engine/hand';
+import { handTotal, totalLabel } from '../engine/hand';
 import { fmtShort, fmtUsd } from '../engine/money';
 import { MIN_BET_CENTS } from '../engine/rules';
 import type { GameState, PlayerHand } from '../engine/types';
@@ -43,7 +43,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
     <div className="felt felt-table relative mx-3 mb-3 mt-1 flex min-h-0 flex-1 flex-col short:mb-2 short:mt-0">
       {/* Dealer zone */}
       <div className="relative z-10 flex-none px-4 pt-3 short:pt-2">
-        <div className="flex h-7 items-center justify-between gap-1.5">
+        <div className="flex h-7 items-center justify-between gap-1.5 short:absolute short:inset-x-4 short:top-2 short:z-10">
           <div className="flex min-w-0 items-center gap-1.5">{pro && <CountHud view={view} />}</div>
           <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} total={state.shoe.cards.length} live={!!state.round && !settled} />
         </div>
@@ -76,7 +76,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
       </div>
 
       {/* Mid felt: rule arc, bet circle, coach card */}
-      <div className="relative flex min-h-[96px] flex-1 flex-col short:min-h-[72px]">
+      <div className="relative flex min-h-[96px] flex-1 flex-col [--print-h:clamp(58px,8.5dvh,70px)] short:min-h-[72px] short:[--print-h:50px]">
         <FeltPrint text={rules.feltArc} />
         <div className="flex min-h-0 flex-1 items-center justify-center">
           {!coachVisible && <MidCenter state={state} settled={settled} bettingEditable={bettingEditable} onBetTap={onBetTap} />}
@@ -88,7 +88,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
         )}
         <SharpPill state={state} />
         {toast && (
-          <div className="pointer-events-none absolute inset-x-0 top-1 z-30 flex justify-center px-4">
+          <div className={`pointer-events-none absolute inset-x-0 z-30 flex justify-center px-4 ${coachVisible ? 'bottom-1' : 'top-[calc(var(--print-h)+6px)]'}`}>
             <div key={toast} role="status" className="toast-life rounded-full border border-gold/40 bg-black/85 px-3 py-1.5 text-center text-[12px] text-gold-soft shadow-lg">
               {toast}
             </div>
@@ -97,16 +97,16 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
       </div>
 
       {/* Player zone */}
-      <div className="flex-none px-3 pb-5 short:pb-3">
+      <div className="flex-none px-3 pb-5 short:pb-3" style={splitLift(state.hands.length)}>
         <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} />
       </div>
     </div>
   );
 }
 
-/** The I18 deviation for the current spot, from the same rule the coach grades with. */
+/** The count play for the current spot, from the same rule the coach grades with. */
 function indexFlag(state: GameState, view: TableView): string | null {
-  if (state.phase === 'insurance') return view.trueCount >= 3 ? 'I18: Insure at TC ≥ +3' : null;
+  if (state.phase === 'insurance') return view.trueCount >= 3 ? 'Count +3: take insurance' : null;
   if (state.phase !== 'playing') return null;
   const hand = state.hands[state.activeHand];
   const up = state.dealer[0];
@@ -151,7 +151,7 @@ function ShoeMeter({ dealt, cutAt, total, live }: { dealt: number; cutAt: number
         <div className="absolute inset-y-0 w-[2px] bg-casino-red" style={{ left: `calc(${cut * 100}% - 1px)` }} />
       </div>
       <span className={cutOut ? 'text-casino-red' : 'tabular'}>
-        {!cutOut && <span className="font-semibold text-ink/45">Shoe </span>}
+        {!cutOut && <span className="font-semibold text-ink/45 short:hidden">Shoe </span>}
         {status}
       </span>
     </div>
@@ -162,8 +162,8 @@ function CountHud({ view }: { view: TableView }) {
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   return (
     <div className="flex h-7 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/40 px-2 text-[10px] font-bold tabular text-sky-200">
-      <span>RC {sign(view.runningCount)}</span>
-      <span>TC {sign(Math.round(view.trueCount * 10) / 10)}</span>
+      <span>Count {sign(view.runningCount)}</span>
+      <span className="text-sky-200/70">Per deck {sign(Math.round(view.trueCount * 10) / 10)}</span>
     </div>
   );
 }
@@ -189,7 +189,7 @@ function FeltPrint({ text }: { text: string }) {
     { r: 487, size: 9.5, weight: 700, spacing: 1.5, opacity: 0.95, text: insurance },
   ];
   return (
-    <div className="pointer-events-none relative h-[clamp(58px,8.5dvh,70px)] shrink-0 short:h-[50px]" aria-hidden>
+    <div className="pointer-events-none relative h-(--print-h) shrink-0" aria-hidden>
       <svg
         viewBox="0 0 400 120"
         preserveAspectRatio="xMidYMax meet"
@@ -221,29 +221,30 @@ function MidCenter({ state, settled, bettingEditable, onBetTap }: { state: GameS
   const round = state.round;
   if (round?.complete && settled && !bettingEditable) {
     const net = round.netCents;
-    const word = net > 0 ? 'WIN' : net < 0 ? 'LOSS' : 'PUSH';
+    const word = net > 0 ? 'Win' : net < 0 ? 'Loss' : 'Bet back';
     const color = net > 0 ? 'text-emerald-300' : net < 0 ? 'text-rose-300' : 'text-white/80';
     const ins = round.insurance;
     return (
       <div className="pop-in flex flex-col items-center">
         <div className={`font-serif text-[26px] font-bold leading-none tabular ${color}`}>{net === 0 ? 'PUSH' : fmtUsd(net, { sign: true })}</div>
         <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/45">
-          {net === 0 ? 'Round' : word}
+          {word}
           {ins.takenCents > 0 ? ` · insurance ${fmtUsd(ins.netCents, { sign: true })}` : ''}
           {ins.evenMoney ? ' · even money' : ''}
         </div>
       </div>
     );
   }
-  const live = round && !round.complete;
-  const amount = live ? round.initialBetCents : state.betCents;
+  const live = round && (!round.complete || !settled);
+  // During a round (and the dealer's turn) the circle holds everything at risk, so a double or split shows in it.
+  const amount = live ? state.hands.reduce((a, h) => a + h.betCents, 0) || round.initialBetCents : state.betCents;
   // Chips come off the felt $50 at a time only at a full stack: a short stack's bet is always ALL-IN.
-  const editable = state.phase === 'betting' && bettingEditable && state.cashCents >= MIN_BET_CENTS;
+  const editable = state.phase === 'betting' && bettingEditable && state.cashCents >= MIN_BET_CENTS && state.betCents > 0;
   return (
     <button
       onClick={editable ? onBetTap : undefined}
       disabled={!editable}
-      aria-label={editable ? 'Remove $50 from bet' : 'Bet'}
+      aria-label={editable ? 'Lower bet' : 'Bet'}
       className="press-icon flex h-[clamp(54px,8.5dvh,78px)] w-[clamp(54px,8.5dvh,78px)] items-center justify-center rounded-full border-2 border-gold-soft/80 bg-black/5"
     >
       {amount > 0 ? <ChipStack cents={amount} size={26} /> : <span className="text-[12px] font-bold text-gold-soft/70">Bet</span>}
@@ -262,7 +263,7 @@ function SharpPill({ state }: { state: GameState }) {
   // Never stack on a coach card: the coach owns the top of the felt.
   if (!state.sharp || visibleId !== state.sharp.id || state.coach) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1 z-30 flex justify-center">
+    <div className="pointer-events-none absolute inset-x-0 bottom-1 z-30 flex justify-center">
       <div className="pop-in rounded-full border border-emerald-300/50 bg-emerald-700/90 px-3 py-1 text-[12px] font-bold text-emerald-50 shadow-lg">
         {state.sharp.text}
       </div>
@@ -275,20 +276,30 @@ function resultBadge(h: PlayerHand): { text: string; cls: string } | null {
   const n = h.netCents;
   switch (h.outcome) {
     case 'blackjack':
-      return { text: `BJ ${fmtUsd(n, { sign: true })}`, cls: 'bg-gold text-black' };
+      return { text: `Blackjack ${fmtUsd(n, { sign: true })}`, cls: 'bg-gold-soft text-black' };
     case 'evenMoney':
-      return { text: `EVEN ${fmtUsd(n, { sign: true })}`, cls: 'bg-gold/80 text-black' };
+      return { text: `Even money ${fmtUsd(n, { sign: true })}`, cls: 'bg-gold-soft text-black' };
     case 'win':
       return { text: fmtUsd(n, { sign: true }), cls: 'bg-emerald-500 text-black' };
     case 'push':
-      return { text: 'PUSH', cls: 'bg-white/80 text-black' };
+      return { text: 'Push', cls: 'bg-white text-black' };
     case 'bust':
-      return { text: 'BUST', cls: 'bg-rose-600 text-white' };
+      return { text: `Bust ${fmtUsd(n)}`, cls: 'bg-casino-red text-white' };
     case 'surrender':
-      return { text: `SURR ${fmtUsd(n)}`, cls: 'bg-zinc-500 text-white' };
+      return { text: `Surrender ${fmtUsd(n)}`, cls: 'bg-zinc-600 text-white' };
     case 'lose':
-      return { text: fmtUsd(n), cls: 'bg-rose-700 text-white' };
+      return { text: fmtUsd(n), cls: 'bg-casino-red text-white' };
   }
+}
+
+/**
+ * Split boxes sit near the felt's curved bottom corners. The curve is 16% of the felt's height, so lift the
+ * row by a share of it (more for 3–4 boxes, whose outer boxes sit closer to the corners).
+ */
+function splitLift(hands: number): React.CSSProperties | undefined {
+  if (hands < 2) return undefined;
+  const k = hands === 2 ? 0.05 : hands === 3 ? 0.07 : 0.09;
+  return { paddingBottom: `max(20px, calc((100dvh - 250px) * ${k} + 10px))` };
 }
 
 function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: GameState; cardW: number; viewportW: number; settled: boolean; hideTotals: boolean }) {
@@ -316,16 +327,13 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: 
         const dim = settled && (hand.outcome === 'bust' || hand.outcome === 'lose' || hand.outcome === 'surrender');
         const total = !hideTotals && (
           <Pill tone={active ? 'gold' : 'light'} compact={multi}>
-            {totalLabel(hand.cards, hand.done || settled)}
+            {handTotal(hand.cards).total > 21 ? handTotal(hand.cards).total : totalLabel(hand.cards, hand.done || settled)}
           </Pill>
         );
         const badgeEl = showBadge && <span className={`pop-in inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tabular ${badge.cls}`}>{badge.text}</span>;
         return (
-          <div
-            key={`${roundId}-h-${hi}`}
-            className={`flex flex-col items-center rounded-xl px-1 pb-1 pt-1.5 transition-shadow ${active ? 'active-hand-ring bg-gold/5' : ''}`}
-            style={{ width: multi ? layout.slotW : undefined }}
-          >
+          <div key={`${roundId}-h-${hi}`} className="flex flex-col items-center" style={{ width: multi ? layout.slotW : undefined }}>
+          <div className={`flex flex-col items-center rounded-xl px-1.5 pb-1 pt-1.5 transition-shadow ${active ? 'active-hand-ring bg-gold/5' : ''}`}>
             <div className="relative" style={{ width, height: h }}>
               {hand.cards.map((card, ci) => (
                 <div key={`${roundId}-${hi}-${ci}`} className="absolute top-0" style={{ left: ci * offset, zIndex: ci }}>
@@ -355,6 +363,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: 
                 <div className="mt-0.5 h-5">{badgeEl}</div>
               </>
             )}
+          </div>
           </div>
         );
       })}

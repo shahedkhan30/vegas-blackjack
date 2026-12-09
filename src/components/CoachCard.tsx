@@ -25,7 +25,7 @@ export function CoachCard({ coach, onDismiss }: { coach: Coach; onDismiss: () =>
       <div className="flex min-h-[56px] min-w-0 flex-1 flex-col justify-center py-2 pl-3 pr-11">
         <div className="wide text-[17px] font-black leading-tight max-[359px]:text-[15px]">{coach.verdict}</div>
         <div className="mt-0.5 text-[13px] leading-snug text-ink/65">
-          {coach.blocked && <span className="font-semibold text-ink">Tap {coach.verdict.split(',')[0]} to continue. </span>}
+          {coach.blocked && <span className="font-semibold text-ink">Tap {buttonName(coach.verdict.split(',')[0])} to continue. </span>}
           {coach.anchor}
         </div>
       </div>
@@ -34,4 +34,11 @@ export function CoachCard({ coach, onDismiss }: { coach: Coach; onDismiss: () =>
       </button>
     </div>
   );
+}
+
+/** The coach's verdict word as the button spells it: HIT and STAND are the big buttons, the rest are pills. */
+function buttonName(word: string): string {
+  const w = word.trim();
+  if (w === 'HIT' || w === 'STAND') return w;
+  return w.charAt(0) + w.slice(1).toLowerCase();
 }

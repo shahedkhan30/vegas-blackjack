@@ -31,7 +31,7 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
   ];
   const softRows: [string, Code[]][] = [13, 14, 15, 16, 17, 18, 19].map((n) => [`A,${n - 11}`, t.soft[n]]);
   softRows.push(['A,9+', Array(10).fill('S') as Code[]]);
-  const pairRows: [string, Code[]][] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1].map((v) => [v === 1 ? 'A,A' : v === 10 ? 'T,T' : `${v},${v}`, t.pairs[v]]);
+  const pairRows: [string, Code[]][] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1].map((v) => [v === 1 ? 'A,A' : v === 10 ? '10,10' : `${v},${v}`, t.pairs[v]]);
 
   return (
     <Sheet title="Cheat sheet" onClose={onClose} tall>
@@ -61,7 +61,7 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
             {rules.lateSurrender && <Legend cls={STYLE.R} t="R" label="Surrender else hit" />}
             {rules.hitSoft17 && rules.lateSurrender && <Legend cls={STYLE.R} t="Rs" label="Surrender else stand" />}
           </div>
-          <p className="mt-3 text-center text-[11px] text-ink/55">Never take insurance or even money. Always split A,A and 8,8. Never split 10s or 5s.</p>
+          <p className="mt-3 text-center text-[11px] text-ink/55">Skip insurance and even money (unless you count cards). Always split A,A and 8,8. Never split 10s or 5s.</p>
         </div>
       )}
       {tab === 'signals' && (
@@ -72,7 +72,7 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
             ['Double', 'Place a matching stack beside your bet, then hold up one finger.'],
             ['Split', 'Place a matching stack beside your bet, then make a V with two fingers.'],
             ['Surrender', 'Say "surrender" clearly and draw a line behind your bet. Say it before any other move.'],
-            ['Insurance', 'Dealer asks first. Say "no insurance" or wave it off. You decline every time.'],
+            ['Insurance', 'Dealer asks first. Say "no insurance" or wave it off. Decline it unless the count is high.'],
           ].map(([a, b]) => (
             <li key={a} className="rounded-xl bg-white p-3">
               <div className="font-bold text-gold-ink">{a}</div>
@@ -86,10 +86,10 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
         <ol className="mt-3 flex flex-col gap-2 text-[13.5px]">
           {[
             ['Read the felt: 3 TO 2 only.', '6:5 adds ~1.4% edge: $75 lost on every $250 blackjack. Walk away.'],
-            ['Dealer stands on all 17s (S17).', 'H17 adds ~0.2%. High-limit rooms usually have S17.'],
+            ['Dealer stands on all 17s.', 'Hitting soft 17 adds ~0.2%. High-limit rooms usually stand.'],
             ['Late surrender offered.', 'Worth ~0.07%. Ask the dealer before buying in.'],
-            ['Double after split allowed.', 'DAS is standard at $250+ tables; confirm it.'],
-            ['Shoe game, not a CSM.', 'Continuous shufflers speed the game up, so you lose more per hour.'],
+            ['Double after split allowed.', 'Standard at $250+ tables; confirm it.'],
+            ['Shoe game, not a shuffling machine.', 'Continuous shufflers speed the game up, so you lose more per hour.'],
             ['Bankroll check.', '$10K = 40 min bets. Keep 2x your bet in reserve so you can always double or split.'],
             ['Flat bet after losses.', 'Raising after a loss is tilt, not strategy.'],
           ].map(([a, b], i) => (

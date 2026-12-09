@@ -182,7 +182,7 @@ describe('P1-4: 6:5 tables offer plain insurance, never Even Money', () => {
     expect(blackjackWinCents(25000, SIX_FIVE)).toBe(30000);
     const spot: DrillSpot = { id: 1, kind: 'insurance', cards: cards('A', 'K'), up: c('A') };
     expect(drillPrompt(spot, SIX_FIVE, false)).toBe('Blackjack (pays 6:5). Insurance?');
-    expect(drillPrompt(spot, S17, false)).toBe('Even Money?');
+    expect(drillPrompt(spot, S17, false)).toBe('Even money?');
     expect(gradeDrill(spot, 'insurance', SIX_FIVE).chosenLabel).toBe('INSURANCE');
     expect(gradeDrill(spot, 'insurance', S17).chosenLabel).toBe('EVEN MONEY');
   });
@@ -213,7 +213,7 @@ describe('P1-5: count HUD index plays and coach grading agree', () => {
 
   it('16 v 10 index never overrides an available surrender or an 8,8 split', () => {
     expect(indexPlay(ctx(['10', '6'], '10', true), 0)).toBeNull(); // LS: surrender beats stand
-    expect(indexPlay(ctx(['10', '6'], '10', false, H17), 0)?.label).toBe('I18: Stand 16 v 10 (TC ≥ 0)');
+    expect(indexPlay(ctx(['10', '6'], '10', false, H17), 0)?.label).toBe('Count 0+: stand 16 vs 10');
     expect(indexPlay(ctx(['10', '4', '2'], '10', false), 0.5)?.move).toBe('stand');
     expect(indexPlay(ctx(['8', '8'], '10', false, H17), 2)).toBeNull();
     expect(indexPlay(ctx(['10', '6'], '10', false, H17), -0.4)).toBeNull();
@@ -256,9 +256,10 @@ describe('P1-6: felt background keeps its emerald spotlight', () => {
 
 describe('P1-7: split boxes fit at every phone width', () => {
   it('player zone uses the real viewport width', () => {
-    expect(handsLayout(360, 1, 58).avail).toBe(344);
-    expect(handsLayout(375, 1, 60).avail).toBe(359);
-    expect(handsLayout(430, 1, 68).avail).toBe(414);
+    // Felt mx-3 + player zone px-3 on each side (48px): split boxes stay on the felt.
+    expect(handsLayout(360, 1, 58).avail).toBe(312);
+    expect(handsLayout(375, 1, 60).avail).toBe(327);
+    expect(handsLayout(430, 1, 68).avail).toBe(382);
   });
 
   it('fanned cards stay inside the padded box for 1-4 hands, up to 8 cards', () => {
@@ -342,7 +343,7 @@ describe('P1-8/P1-9/P1-10 and P2 polish', () => {
   });
 
   it('P2-15: warns when a bet leaves too little to double or split', () => {
-    expect(reserveNote(150000, 100000)).toBe("Leaves $500: won't cover a Double or Split");
+    expect(reserveNote(150000, 100000)).toBe("Leaves $500: won't cover a double or split");
     expect(reserveNote(300000, 100000)).toBeNull();
     expect(reserveNote(20000, 20000)).toBeNull(); // short stack: ALL-IN has its own copy
   });

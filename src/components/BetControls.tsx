@@ -1,4 +1,4 @@
-import { BET_STEP_CENTS, isShortStack, isValidBet, MAX_BET_CENTS, maxPresetLabel, MIN_BET_CENTS, reserveNote } from '../engine/rules';
+import { BET_STEP_CENTS, isShortStack, isValidBet, MAX_BET_CENTS, maxPresetLabel, MIN_BET_CENTS, reserveNote, STARTING_BANKROLL_CENTS } from '../engine/rules';
 import { fmtUsd } from '../engine/money';
 import type { GameState } from '../engine/types';
 import { Chip } from './ChipStack';
@@ -8,7 +8,8 @@ interface Props {
   state: GameState;
   onSetBet: (cents: number) => void;
   onDeal: () => void;
-  onOpenSettings: () => void;
+  /** At $0 the bankroll resets right here: no trip to Settings. */
+  onReset: () => void;
 }
 
 const btn = 'press min-h-[46px] rounded-full font-bold disabled:opacity-35 short:min-h-[40px]';
@@ -17,7 +18,7 @@ const primary = `${btn} wide flex w-full flex-col items-center justify-center bg
 const quiet = 'bg-white text-ink shadow-[inset_0_0_0_1px_#e2e2e2]';
 
 /** Betting phase: chip tray, a −/+ bet stepper, and a full-width DEAL. Short stacks get a single ALL-IN. */
-export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) {
+export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
   const cash = state.cashCents;
   const bet = state.betCents;
 
@@ -25,10 +26,10 @@ export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) 
     return (
       <div className="flex flex-col gap-2">
         <div className="text-center text-[14px] text-ink/70">
-          Bankroll is <b className="text-rose-700">$0</b>. Reset is unlocked in Settings.
+          Bankroll is <b className="text-rose-700">$0</b>. Stats stay; the bankroll starts over.
         </div>
-        <button onClick={onOpenSettings} className={`${primary} min-h-[56px] text-[17px]`}>
-          OPEN SETTINGS
+        <button onClick={onReset} className={`${primary} min-h-[56px] text-[17px]`}>
+          RESET TO {fmtUsd(STARTING_BANKROLL_CENTS)}
         </button>
       </div>
     );
@@ -38,7 +39,7 @@ export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) 
     return (
       <div className="flex flex-col gap-2">
         <div className="text-center text-[13px] leading-snug text-ink/70">
-          {fmtUsd(cash)} is under the $250 minimum. Play it all-in, or hit $0 to unlock reset.
+          {fmtUsd(cash)} is under the $250 minimum. Play it all-in; lose it and you can reset.
         </div>
         <button
           onClick={() => {
@@ -117,17 +118,17 @@ export function SettledBar({
   onSetBet,
   onRebetDeal,
   onChangeBet,
-  onOpenSettings,
+  onReset,
 }: {
   state: GameState;
   onSetBet: (cents: number) => void;
   onRebetDeal: () => void;
   onChangeBet: () => void;
-  onOpenSettings: () => void;
+  onReset: () => void;
 }) {
   const cash = state.cashCents;
   if (cash === 0) {
-    return <BetControls state={state} onSetBet={() => {}} onDeal={() => {}} onOpenSettings={onOpenSettings} />;
+    return <BetControls state={state} onSetBet={() => {}} onDeal={() => {}} onReset={onReset} />;
   }
   const bet = state.betCents;
   const short = isShortStack(cash);

@@ -93,7 +93,7 @@ export function SettingsDrawer({ state, onClose, onSettings, onRules, onReset, r
         <Group>
           <Toggle label="Shot clock" sub="10 seconds, like a busy table" checked={s.shotClock} onChange={(v) => onSettings({ shotClock: v })} />
           <Toggle label="Hide hand totals" sub="Count your own cards" checked={s.hideTotals} onChange={(v) => onSettings({ hideTotals: v })} />
-          <Toggle label="Card count" sub="Running and true count" checked={s.proCountHud} onChange={(v) => onSettings({ proCountHud: v })} />
+          <Toggle label="Card count" sub="Shows the count and count per deck" checked={s.proCountHud} onChange={(v) => onSettings({ proCountHud: v })} />
           <Toggle label="Sound" checked={s.sound} onChange={(v) => onSettings({ sound: v })} />
         </Group>
       </Section>

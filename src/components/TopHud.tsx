@@ -28,6 +28,7 @@ export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = 
           <div className="wide mt-0.5 text-[22px] font-black tabular text-ink">{fmtUsd(displayCashCents)}</div>
         </div>
         {/* Accuracy over what mistakes cost: lined up with the label and the amount beside them. */}
+        {st.decisions > 0 && (
         <div className="flex flex-col gap-1 whitespace-nowrap text-[12px] font-bold leading-none tabular max-[339px]:hidden">
           <div className="flex items-center gap-1.5 text-ink" aria-label={`Accuracy ${acc}`}>
             <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
@@ -39,6 +40,7 @@ export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = 
             </div>
           )}
         </div>
+        )}
       </div>
       <nav className="flex shrink-0 items-center">
         <button className={icon} onClick={onDrill} disabled={sheetsLocked} aria-label="Tough hands drill">
@@ -47,7 +49,7 @@ export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = 
         <button className={icon} onClick={onScore} disabled={sheetsLocked} aria-label="Scorecard">
           <IconStats />
         </button>
-        <button className={icon} onClick={onCheat} disabled={cheatDisabled} aria-label={cheatDisabled ? 'Cheat sheet (locked mid-hand in Hard Mode)' : 'Cheat sheet'}>
+        <button className={`${icon} ${cheatDisabled ? 'text-ink/30' : ''}`} onClick={onCheat} disabled={sheetsLocked} aria-label={cheatDisabled ? 'Cheat sheet (opens between hands in Hard mode)' : 'Cheat sheet'}>
           <IconChart />
         </button>
         <button className={icon} onClick={onSettings} disabled={sheetsLocked} aria-label="Settings">

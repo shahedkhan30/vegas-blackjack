@@ -38,6 +38,18 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
     setState('open');
   }, []);
 
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    closeBtn.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, []);
+
   const close = () => {
     if (closing.current) return;
     closing.current = true;
@@ -46,6 +58,8 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
     setState('closed');
     setTimeout(onClose, SHEET_EXIT_MS);
   };
+  const closeRef = useRef(close);
+  closeRef.current = close;
 
   const onDown = (e: React.PointerEvent) => {
     if (drag.current) return; // ignore a second finger mid-drag
@@ -82,6 +96,7 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
       <div
         ref={panel}
         role="dialog"
+        aria-modal="true"
         aria-label={title}
         data-state={state}
         data-dragging={dragging}
@@ -101,7 +116,7 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
         </div>
         <div className="flex shrink-0 items-center justify-between px-4 pb-2">
           <h2 className="wide text-[24px] font-black text-ink">{title}</h2>
-          <button onClick={close} className="press-icon -mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink/70 shadow-sm active:bg-ink/10" aria-label="Close">
+          <button ref={closeBtn} onClick={close} className="press-icon -mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink/70 shadow-sm active:bg-ink/10" aria-label="Close">
             <IconClose />
           </button>
         </div>
@@ -125,7 +140,7 @@ export function Toggle({ label, sub, checked, onChange, disabled = false }: { la
         {sub && <span className="block text-[12.5px] text-ink/50">{sub}</span>}
       </span>
       <span className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors ${checked ? 'bg-felt' : 'bg-ink/15'}`}>
-        <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out) ${checked ? 'translate-x-[23px]' : 'translate-x-[3px]'}`} />
+        <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ${checked ? 'translate-x-[23px]' : 'translate-x-[3px]'}`} />
       </span>
     </button>
   );

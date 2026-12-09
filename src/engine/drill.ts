@@ -95,7 +95,7 @@ export function generateDrillSpot(rng: Rng, id: number): DrillSpot {
 export function drillPrompt(spot: DrillSpot, rules: Rules, hideTotals: boolean): string {
   if (spot.kind === 'insurance') {
     if (!isNatural(spot.cards)) return 'Insurance?';
-    return paysThreeToTwo(rules) ? 'Even Money?' : 'Blackjack (pays 6:5). Insurance?';
+    return paysThreeToTwo(rules) ? 'Even money?' : 'Blackjack (pays 6:5). Insurance?';
   }
   const up = spot.up.rank === 1 ? 'A' : String(Math.min(10, spot.up.rank));
   return hideTotals ? `Your move vs ${up}` : `${describeHand(spot.cards)} vs ${up}`;
