@@ -1,6 +1,6 @@
-import { fmtUsd } from '../engine/money';
+import { fmtShort, fmtUsd } from '../engine/money';
 import type { GameState } from '../engine/types';
-import { IconGear, IconGrid, IconScore, IconSound } from './Icons';
+import { IconGear, IconGrid, IconScore } from './Icons';
 
 interface Props {
   state: GameState;
@@ -8,7 +8,6 @@ interface Props {
   cheatDisabled: boolean;
   /** Dealer reveal running: Scorecard and Settings stay shut until the cards are on screen. */
   sheetsLocked?: boolean;
-  onSound: () => void;
   onScore: () => void;
   onCheat: () => void;
   onSettings: () => void;
@@ -16,7 +15,7 @@ interface Props {
 
 const icon = 'flex h-11 w-11 items-center justify-center rounded-full text-gold-soft active:bg-white/10 disabled:text-white/20';
 
-export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = false, onSound, onScore, onCheat, onSettings }: Props) {
+export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = false, onScore, onCheat, onSettings }: Props) {
   const st = state.stats;
   const acc = st.decisions ? `${Math.round((st.correct / st.decisions) * 100)}%` : '—';
   const onFelt = state.round && !state.round.complete ? state.hands.reduce((a, h) => a + (h.netCents === null ? h.betCents : 0), 0) : 0;
@@ -29,18 +28,15 @@ export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = 
         </div>
         <div className="whitespace-nowrap text-[10.5px] leading-[1.25] tabular">
           <div className="text-white/50">
-            Acc <span className="font-bold text-emerald-300">{acc}</span>
+            Accuracy <span className="font-bold text-emerald-300">{acc}</span>
           </div>
           <div className="text-white/50">
-            Tax <span className="font-bold text-rose-300">{st.mistakeTaxCents ? fmtUsd(-st.mistakeTaxCents) : '$0'}</span>
+            Mistakes <span className="font-bold text-rose-300">{st.mistakeTaxCents ? fmtShort(-Math.max(100, Math.round(st.mistakeTaxCents / 100) * 100)) : '$0'}</span>
           </div>
         </div>
         {onFelt > 0 && <div className="hidden whitespace-nowrap text-[10px] text-white/40 min-[410px]:block">+{fmtUsd(onFelt)} on felt</div>}
       </div>
       <nav className="flex shrink-0 items-center">
-        <button className={icon} onClick={onSound} aria-label={state.settings.sound ? 'Mute sound' : 'Unmute sound'}>
-          <IconSound muted={!state.settings.sound} />
-        </button>
         <button className={icon} onClick={onScore} disabled={sheetsLocked} aria-label="Scorecard">
           <IconScore />
         </button>

@@ -219,8 +219,8 @@ describe('feedback engine', () => {
     const ev = evaluateMove({ cards: cards('A', '7'), up: c('10'), rules: S17, canDouble: true, canSplit: false, canSurrender: true, chosen: 'stand', betCents: 25000 });
     expect(ev.correct).toBe(false);
     expect(ev.category).toBe('Soft Hand Trap');
-    expect(ev.copy?.verdict).toBe('You Stood on Soft 18 → Optimal: HIT');
-    expect(ev.copy?.anchor).toMatch(/^Dealer shows 10 \(Power Card/);
+    expect(ev.copy?.verdict).toBe('HIT, not stand');
+    expect(ev.copy?.anchor).toBe("Soft 18 can't bust on one card.");
     expect(ev.leakCents).toBeGreaterThan(0);
   });
   it('tags categories', () => {
@@ -235,7 +235,7 @@ describe('feedback engine', () => {
   it('sharp play on split 8,8 vs 10', () => {
     const ev = evaluateMove({ cards: cards('8', '8'), up: c('10'), rules: S17, canDouble: true, canSplit: true, canSurrender: true, chosen: 'split', betCents: 25000 });
     expect(ev.correct).toBe(true);
-    expect(ev.sharp?.text).toMatch(/^Sharp play: \+\$\d+/);
+    expect(ev.sharp?.text).toMatch(/^Sharp play · saved \$\d+/);
   });
   it('insurance and even money are traps unless Pro Count TC >= +3', () => {
     const base = { betCents: 25000, insuranceCents: 12500, proCount: false, trueCount: 0 };

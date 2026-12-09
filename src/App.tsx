@@ -96,7 +96,7 @@ export default function App() {
   useEffect(() => {
     if (!state.shoeSummary) return;
     const rc = state.shoeSummary.finalRunningCount;
-    setToast(state.settings.proCountHud ? `Cut card: new shoe. Last shoe ended at RC ${rc > 0 ? '+' : ''}${rc}.` : 'Cut card reached: fresh 6-deck shoe.');
+    setToast(state.settings.proCountHud ? `Shuffled · last shoe ended RC ${rc > 0 ? '+' : ''}${rc}` : 'Shuffled · one card burned');
   }, [state.shoeSummary]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -157,7 +157,6 @@ export default function App() {
         displayCashCents={shownCash}
         cheatDisabled={cheatDisabled}
         sheetsLocked={revealing}
-        onSound={() => dispatch({ type: 'UPDATE_SETTINGS', patch: { sound: !state.settings.sound } })}
         onScore={() => openSheet('score')}
         onCheat={() => !cheatDisabled && openSheet('cheat')}
         onSettings={() => openSheet('settings')}

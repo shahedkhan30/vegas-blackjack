@@ -135,7 +135,7 @@ export function hiddenHoleCard(state: GameState): Card | null {
 }
 
 export function currentRunningCount(state: GameState): number {
-  return runningCount(state.shoe.cards, state.shoe.next, hiddenHoleCard(state));
+  return runningCount(state.shoe.cards, state.shoe.next, hiddenHoleCard(state), state.shoe.burn);
 }
 
 export function currentTrueCount(state: GameState): number {
@@ -164,9 +164,9 @@ export interface TableView {
  */
 export function tableView(state: GameState, view: RevealView): TableView {
   const unshownDraws = Math.max(0, state.dealer.length - Math.max(2, view.shownCount));
-  const dealtCount = Math.max(0, state.shoe.next - (state.dealer.length > 2 ? unshownDraws : 0));
+  const dealtCount = Math.max(0, state.shoe.next - unshownDraws);
   const hole = state.dealer.length >= 2 && (!state.holeRevealed || !view.holeShown) ? state.dealer[1] : null;
-  const rc = runningCount(state.shoe.cards, dealtCount, hole);
+  const rc = runningCount(state.shoe.cards, dealtCount, hole, state.shoe.burn);
   const decksLeft = Math.max(0, state.shoe.cards.length - dealtCount) / 52;
   return { dealtCount, runningCount: rc, trueCount: rc / Math.max(0.5, decksLeft), decksLeft };
 }
@@ -358,7 +358,7 @@ function deal(state: GameState, seq: number, entropy: readonly number[]): GameSt
   // The count the bet was sized on: the previous round is fully exposed; a reshuffle starts at 0.
   const betTrueCount = reshuffle ? 0 : currentTrueCount(state);
   if (reshuffle) {
-    s.shoeSummary = { shuffleNo: state.shoe.shuffleNo, finalRunningCount: runningCount(state.shoe.cards, state.shoe.next) };
+    s.shoeSummary = { shuffleNo: state.shoe.shuffleNo, finalRunningCount: runningCount(state.shoe.cards, state.shoe.next, null, state.shoe.burn) };
     s.shoe = newShoe(rules.decks, rules.penetration, entropy, state.shoe.shuffleNo + 1);
   }
   // Casino order: player, dealer up, player, dealer hole.

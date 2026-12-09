@@ -1,12 +1,5 @@
 const base = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
-export const IconSound = ({ muted }: { muted: boolean }) => (
-  <svg {...base} aria-hidden>
-    <path d="M4 9v6h4l5 4V5L8 9H4z" />
-    {muted ? <path d="M17 9l5 5M22 9l-5 5" /> : <path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" />}
-  </svg>
-);
-
 export const IconScore = () => (
   <svg {...base} aria-hidden>
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />

@@ -85,9 +85,22 @@ export function cryptoEntropy(): number[] {
   return Array.from(arr);
 }
 
+/** Vegas dealers burn the top card face down after every shuffle. */
+export const BURN_CARDS = 1;
+
+/**
+ * A fresh Vegas shoe: shuffle, a player cuts and the dealer seats the cut card about 1.5 decks from
+ * the back (penetration ~75%, placed by hand so it lands within a quarter deck either way), then the
+ * dealer burns one card. The shoe is shuffled after the round in which the cut card comes out.
+ */
 export function newShoe(decks: number, penetration: number, entropy: readonly number[], shuffleNo: number): Shoe {
-  const cards = shuffle(buildDecks(decks), xoshiro128ss(entropy));
-  return { cards, next: 0, cutAt: Math.round(decks * 52 * penetration), shuffleNo };
+  const rng = xoshiro128ss(entropy);
+  const cards = shuffle(buildDecks(decks), rng);
+  const total = cards.length;
+  const target = Math.round(total * penetration);
+  const jitter = Math.max(0, Math.round(decks * 13 / 6)); // a quarter deck in a 6-deck shoe
+  const cutAt = Math.min(total - 26, Math.max(26, target - jitter + randomInt(rng, 2 * jitter + 1)));
+  return { cards, next: BURN_CARDS, burn: BURN_CARDS, cutAt, shuffleNo };
 }
 
 /** Draw the next card. If the shoe is ever exhausted mid-round (practically unreachable at 75% penetration), a fresh shoe is built deterministically. */
@@ -95,7 +108,7 @@ export function draw(shoe: Shoe): [Card, Shoe] {
   if (shoe.next >= shoe.cards.length) {
     const decks = Math.max(1, Math.round(shoe.cards.length / 52));
     const fresh = newShoe(decks, shoe.cutAt / Math.max(1, shoe.cards.length), seededEntropy(shoe.shuffleNo * 7919 + shoe.next), shoe.shuffleNo + 1);
-    return [fresh.cards[0], { ...fresh, next: 1 }];
+    return [fresh.cards[fresh.next], { ...fresh, next: fresh.next + 1 }];
   }
   return [shoe.cards[shoe.next], { ...shoe, next: shoe.next + 1 }];
 }
@@ -107,9 +120,10 @@ export function hiLo(card: Card): number {
   return -1;
 }
 
-export function runningCount(cards: readonly Card[], dealtCount: number, hidden?: Card | null): number {
+/** Hi-Lo count of cards[from..dealtCount), minus a dealt-but-hidden card. `from` skips burned cards. */
+export function runningCount(cards: readonly Card[], dealtCount: number, hidden?: Card | null, from = 0): number {
   let rc = 0;
-  for (let i = 0; i < dealtCount && i < cards.length; i++) rc += hiLo(cards[i]);
+  for (let i = Math.max(0, from); i < dealtCount && i < cards.length; i++) rc += hiLo(cards[i]);
   if (hidden) rc -= hiLo(hidden);
   return rc;
 }

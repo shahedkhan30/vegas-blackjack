@@ -10,7 +10,7 @@ export const RULESETS: Record<RulesetId, Rules> = {
   highLimit: {
     id: 'highLimit',
     name: 'Vegas High-Limit',
-    short: '3:2 · S17 · DAS · LS',
+    short: '3:2 · stands soft 17 · surrender',
     decks: 6,
     penetration: 0.75,
     hitSoft17: false,
@@ -24,7 +24,7 @@ export const RULESETS: Record<RulesetId, Rules> = {
   mainFloor: {
     id: 'mainFloor',
     name: 'Strip Main Floor',
-    short: '3:2 · H17 · DAS · No Surrender',
+    short: '3:2 · hits soft 17',
     decks: 6,
     penetration: 0.75,
     hitSoft17: true,
@@ -38,7 +38,7 @@ export const RULESETS: Record<RulesetId, Rules> = {
   sixFive: {
     id: 'sixFive',
     name: '6:5 Tourist Trap',
-    short: '6:5 · H17 · DAS · No Surrender',
+    short: '6:5 · hits soft 17',
     decks: 6,
     penetration: 0.75,
     hitSoft17: true,

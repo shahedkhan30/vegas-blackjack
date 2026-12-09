@@ -52,6 +52,8 @@ export function validateState(x: unknown): x is GameState {
   if (!isObj(shoe) || !Array.isArray(shoe.cards) || shoe.cards.length !== 312 || !shoe.cards.every(isCard)) return false;
   if (!isInt(shoe.next) || shoe.next < 0 || shoe.next > shoe.cards.length || !isInt(shoe.shuffleNo)) return false;
   if (!isInt(shoe.cutAt) || shoe.cutAt <= 0 || shoe.cutAt > shoe.cards.length) return false;
+  // Saves from before the burn card have no `burn` (normalize fills 0).
+  if (shoe.burn !== undefined && (!isInt(shoe.burn) || shoe.burn < 0 || shoe.burn > shoe.next)) return false;
   if (!Array.isArray(x.dealer) || !x.dealer.every(isCard)) return false;
   if (!Array.isArray(x.hands) || !x.hands.every(isHand) || x.hands.length > 4) return false;
   if (!isInt(x.activeHand) || x.activeHand < 0) return false;
@@ -105,6 +107,7 @@ function normalizeFields(s: GameState): GameState {
   }
   return {
     ...s,
+    shoe: { ...s.shoe, burn: isInt(s.shoe.burn) ? s.shoe.burn : 0 },
     settings: sanitizeSettings({ ...defaultSettings(), ...s.settings }),
     stats: { ...stats, leaks },
     drill: isObj(s.drill) ? { attempts: s.drill.attempts | 0, correct: s.drill.correct | 0, leakCents: s.drill.leakCents | 0 } : { attempts: 0, correct: 0, leakCents: 0 },

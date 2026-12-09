@@ -37,9 +37,11 @@ export interface Shoe {
   cards: readonly Card[];
   /** Index of the next card to deal. Cards before it have been dealt. */
   next: number;
-  /** Reshuffle before the next round once next >= cutAt. */
+  /** Reshuffle before the next round once next >= cutAt (the cut card came out during the last round). */
   cutAt: number;
   shuffleNo: number;
+  /** Cards burned face down after the shuffle (Vegas: 1). They leave play unseen, so the count skips them. */
+  burn: number;
 }
 
 export type PlayerMove = 'hit' | 'stand' | 'double' | 'split' | 'surrender';

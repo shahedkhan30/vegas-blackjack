@@ -17,14 +17,16 @@ export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameS
     <Sheet title="Session Scorecard" onClose={onClose} tall>
       <div className="grid grid-cols-2 gap-2">
         <Kpi label="Actual P&L" value={fmtUsd(st.netCents, { sign: true })} tone={st.netCents >= 0 ? 'good' : 'bad'} sub="luck + skill" />
-        <Kpi label="Mistake Tax" value={fmtUsd(-st.mistakeTaxCents)} tone={st.mistakeTaxCents > 0 ? 'bad' : 'good'} sub="EV you handed the house" />
+        <Kpi label="Lost to Mistakes" value={fmtUsd(-st.mistakeTaxCents)} tone={st.mistakeTaxCents > 0 ? 'bad' : 'good'} sub="expected $ you gave the house" />
         <Kpi label="Decision Accuracy" value={acc === null ? '—' : `${acc}%`} tone={acc === null || acc >= 95 ? 'good' : 'bad'} sub={`${st.correct}/${st.decisions} decisions`} />
         <Kpi label="Rounds" value={String(st.roundsPlayed)} sub={`${st.handsPlayed} hands · ${fmtUsd(st.totalWageredCents)} wagered`} />
       </div>
 
-      <div className="mt-3 rounded-xl bg-white/[0.04] p-3 text-[12.5px] leading-snug text-white/70">
-        Skill vs luck: perfect play would have cost ~<b className="text-white">{fmtUsd(houseCost)}</b> in house edge on your action. Your mistakes added{' '}
-        <b className="text-rose-300">{fmtUsd(st.mistakeTaxCents)}</b> on top. The rest of your P&L is variance.
+      {/* Where the P&L came from: house edge + mistakes + luck = actual. */}
+      <div className="mt-3 rounded-xl bg-white/[0.04] px-3 py-2 text-[13px] tabular">
+        <PnlRow label="House edge" cents={-houseCost} />
+        <PnlRow label="Your mistakes" cents={-st.mistakeTaxCents} />
+        <PnlRow label="Luck" cents={st.netCents + houseCost + st.mistakeTaxCents} />
       </div>
 
       <h3 className="mb-2 mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/40">Leak Breakdown</h3>
@@ -55,7 +57,7 @@ export function ScorecardDrawer({ state, onClose, onClearStats }: { state: GameS
       </div>
       {st.sixFiveTaxCents > 0 && (
         <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-[13px] text-rose-200">
-          6:5 Payout Tax Lost: <b className="tabular">{fmtUsd(st.sixFiveTaxCents)}</b> vs a 3:2 table.
+          6:5 payouts cost you <b className="tabular">{fmtUsd(st.sixFiveTaxCents)}</b> vs a 3:2 table.
         </div>
       )}
 
@@ -110,6 +112,16 @@ function Mini({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl bg-white/[0.04] p-2">
       <div className="text-[17px] font-bold tabular text-white">{value}</div>
       <div className="text-[10px] text-white/45">{label}</div>
+    </div>
+  );
+}
+
+function PnlRow({ label, cents }: { label: string; cents: number }) {
+  const whole = Math.round(cents / 100) * 100;
+  return (
+    <div className="flex justify-between py-0.5">
+      <span className="text-white/60">{label}</span>
+      <span className={whole > 0 ? 'text-emerald-300' : whole < 0 ? 'text-rose-300' : 'text-white/60'}>{fmtUsd(whole, { sign: true })}</span>
     </div>
   );
 }

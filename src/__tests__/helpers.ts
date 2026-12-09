@@ -23,7 +23,8 @@ export function rigged(
 ): GameState {
   const s = createInitialState(seededEntropy(opts.seed ?? 1), { cashCents: opts.cashCents, rulesId: opts.rulesId });
   const stacked = [...order.map(c), ...buildDecks(6)].slice(0, 312);
-  const withShoe: GameState = { ...s, shoe: { ...s.shoe, cards: stacked, next: 0 } };
+  // Rigged shoes deal from card 0 with no burn card so tests read in deal order.
+  const withShoe: GameState = { ...s, shoe: { ...s.shoe, cards: stacked, next: 0, burn: 0 } };
   return opts.betCents !== undefined ? { ...withShoe, betCents: opts.betCents } : withShoe;
 }
 

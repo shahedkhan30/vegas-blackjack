@@ -205,7 +205,7 @@ describe('P1-5: count HUD index plays and coach grading agree', () => {
     const hit = evaluateMove({ ...ctx(['10', '2'], '3', false), chosen: 'hit', betCents: 25000, trueCount: 3.8 });
     expect(hit.correct).toBe(false);
     expect(hit.category).toBe('Missed Count Index');
-    expect(hit.copy!.verdict).toContain('Count says: STAND');
+    expect(hit.copy!.verdict).toBe('STAND, not hit');
     // Without the HUD the chart rules: 12 v 3 hits.
     expect(evaluateMove({ ...ctx(['10', '2'], '3', false), chosen: 'stand', betCents: 25000 }).correct).toBe(false);
     expect(indexPlay(ctx(['10', '2'], '3', false), 1.9)).toBeNull();

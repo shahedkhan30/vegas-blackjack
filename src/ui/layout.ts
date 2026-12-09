@@ -34,3 +34,10 @@ export function cardOffset(layout: HandsLayout, cardCount: number, multi: boolea
 export function fanWidth(layout: HandsLayout, cardCount: number, multi: boolean): number {
   return layout.cardW + Math.max(0, cardCount - 1) * cardOffset(layout, cardCount, multi);
 }
+
+/** Dealers eyeball the shoe in half decks: 4.5 -> "4½". */
+export function halfDeckLabel(cardsLeft: number): string {
+  const half = Math.round(cardsLeft / 26);
+  const whole = Math.floor(half / 2);
+  return half % 2 ? `${whole || ''}½` : String(whole);
+}

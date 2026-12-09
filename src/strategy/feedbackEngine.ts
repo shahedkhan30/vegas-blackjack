@@ -1,7 +1,7 @@
 import { cardValue, describeHand, handTotal, isPair, upcardLabel } from '../engine/hand';
 import { fmtUsd } from '../engine/money';
 import type { Card, Cents, LeakCategory, PlayerMove, Rules } from '../engine/types';
-import { movePastTense, moveLabel, recommendedMove } from './basicStrategy';
+import { moveLabel, recommendedMove } from './basicStrategy';
 import { dealerBustProbability, INSURANCE_HOUSE_EDGE, moveEV } from './evCalculator';
 import { indexPlay } from './indexPlays';
 
@@ -47,10 +47,27 @@ export function upcardClass(up: Card): UpcardClass {
 
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 
-function evDollarLine(leakCents: Cents, betCents: Cents): string {
-  if (leakCents <= 0) return `Razor-thin on this ${fmtUsd(betCents)} bet, but the 6-deck chart is the tiebreaker.`;
-  return `House took ~${fmtUsd(leakCents)} in expected value on this ${fmtUsd(betCents)} bet.`;
+/**
+ * Moves within this much EV (fraction of the bet) of the chart play are coin flips: 16 v 10 stand
+ * vs hit is 0.06%. They are not graded as mistakes. 15 v 10 hit vs surrender (0.4%) still is.
+ */
+export const NEAR_TIE_EV = 0.003;
+
+/** Coach copy is three short pieces: "HIT, not stand" / one-line reason / "Cost $12". */
+function verdictLine(optimal: PlayerMove, chosen: PlayerMove): string {
+  return `${moveLabel(optimal)}, not ${moveLabel(chosen).toLowerCase()}`;
 }
+
+/** Whole dollars from $10 up ("$15"), cents below ("$0.60"). */
+function fmtCost(cents: Cents): string {
+  return fmtUsd(cents >= 1000 ? Math.round(cents / 100) * 100 : cents);
+}
+
+function costLine(leakCents: Cents): string {
+  return leakCents > 0 ? `Cost ${fmtCost(leakCents)}` : 'Close call';
+}
+
+const signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
 
 /** The "play your own total" instinct most players default to; used to price sharp plays. */
 export function instinctMove(cards: readonly Card[]): PlayerMove {
@@ -73,43 +90,37 @@ export function categorize(optimal: PlayerMove, chosen: PlayerMove, cards: reado
   return 'Overplaying the Hand';
 }
 
+/** One short line (about 45 characters max), anchored on the dealer's upcard where it matters. */
 function reasonFor(optimal: PlayerMove, chosen: PlayerMove, cards: readonly Card[], up: Card, rules: Rules): string {
   const t = handTotal(cards);
-  const bust = dealerBustProbability(up, rules.hitSoft17);
+  const bust = pct(dealerBustProbability(up, rules.hitSoft17));
   const cls = upcardClass(up);
   const upL = upcardLabel(up);
   const pairV = isPair(cards) ? cardValue(cards[0].rank) : 0;
   switch (optimal) {
     case 'hit':
-      if (t.soft) return `Hitting can't bust you: the Ace drops to 1 if needed. Soft ${t.total} rarely wins as-is here.`;
-      if (t.total <= 11) return `You can't bust with one card. Take it.`;
-      if (cls === 'Power Card')
-        return `Dealer will usually make 17-21. Standing on ${t.total} only wins if the dealer busts (~${pct(bust)}).`;
-      return `Dealer busts only ~${pct(bust)} from a ${upL}. Hard ${t.total} still needs a card here.`;
+      if (chosen === 'double') return `Dealer ${upL} is too strong to double into.`;
+      if (chosen === 'split') return `Two ${pairV}s make two weak hands here.`;
+      if (chosen === 'surrender') return `This hand is worth playing out.`;
+      if (t.soft) return `Soft ${t.total} can't bust on one card.`;
+      if (t.total <= 11) return `${t.total} can't bust. Take a card.`;
+      if (cls === 'Power Card') return `Dealer ${upL} makes 17+ most of the time.`;
+      return `Dealer busts only ${bust} from a ${upL}.`;
     case 'stand':
-      if (pairV === 10) return `20 already wins most of the time. Never break it up.`;
-      if (cls === 'Bust Card' || (cls === 'Weak Card' && t.total >= 13))
-        return `Dealer busts ~${pct(bust)} from a ${upL}. Let the dealer take the bust risk.`;
-      if (t.soft) return `Soft ${t.total} is a made hand against a ${upL}. Drawing gives back more than it gains.`;
-      return `${t.total} is a made hand here. ${chosen === 'double' || chosen === 'split' ? 'More money on it is a gift to the house.' : 'Drawing risks more than it gains.'}`;
+      if (pairV === 10) return `20 wins. Never split tens.`;
+      if (cls === 'Bust Card' || (cls === 'Weak Card' && t.total >= 13)) return `Dealer busts ${bust} from a ${upL}. Let them.`;
+      if (chosen === 'double' || chosen === 'split') return `Don't put more money on this hand.`;
+      return `${t.soft ? 'Soft ' : ''}${t.total} is good enough vs a ${upL}.`;
     case 'double':
-      if (t.soft) return `Soft hand, weak dealer card: zero bust risk on one card and the dealer busts ~${pct(bust)}. Press it.`;
-      return `You're the favorite with one card to come. Get more money out while you're ahead.`;
+      if (t.soft) return `Can't bust, and dealer ${upL} is weak.`;
+      return `You're ahead with one card to come.`;
     case 'split':
-      if (pairV === 8) return `16 is the worst total in blackjack. Two hands starting with 8 lose far less.`;
-      if (pairV === 1) return `Two hands starting from 11 are big favorites. Always split Aces.`;
-      if (pairV === 9) return `18 loses to the dealer's likely 19-20. Two hands from 9 win more.`;
-      return `Two hands starting from ${pairV} beat one weak ${t.total} against a ${upL}.`;
-    case 'surrender': {
-      return `Best play still loses big here long-run. Surrender caps the loss at 50% of your bet.`;
-    }
+      if (pairV === 8) return `16 is the worst hand. Two 8s lose less.`;
+      if (pairV === 1) return `Always split Aces.`;
+      return `Two ${pairV}s beat one ${t.total} vs a ${upL}.`;
+    case 'surrender':
+      return `This loses long-run. Keep half your bet.`;
   }
-}
-
-function anchorLine(up: Card, rules: Rules, reason: string): string {
-  const cls = upcardClass(up);
-  const bust = dealerBustProbability(up, rules.hitSoft17);
-  return `Dealer shows ${upcardLabel(up)} (${cls}, ~${pct(bust)} bust). ${reason}`;
 }
 
 export function evaluateMove(input: MoveEvalInput): Evaluation {
@@ -128,7 +139,7 @@ export function evaluateMove(input: MoveEvalInput): Evaluation {
     // Infinite-deck EV can't price a count edge, so only a move that is also worse than basic (HIT) costs $.
     const leak = chosen === optimal ? 0 : Math.max(0, moveEV(evCtx, optimal) - moveEV(evCtx, chosen));
     const leakCents = Math.round(leak * betCents);
-    const tcText = `${tc >= 0 ? '+' : ''}${tc.toFixed(1)}`;
+    const at = index.minTrueCount > 0 ? `+${index.minTrueCount}` : String(index.minTrueCount);
     return {
       correct: false,
       chosenLabel: moveLabel(chosen),
@@ -139,9 +150,9 @@ export function evaluateMove(input: MoveEvalInput): Evaluation {
       handLabel,
       upLabel,
       copy: {
-        verdict: `You ${movePastTense(chosen)} on ${handLabel} → Count says: ${moveLabel(index.move)}`,
-        anchor: `Dealer shows ${upLabel} and True Count is ${tcText}. ${index.label.replace('I18: ', 'Index play: ')}. A ten-rich shoe makes your hit card likelier to bust you.`,
-        evLine: leakCents > 0 ? evDollarLine(leakCents, betCents) : 'Index play (Illustrious 18). Basic strategy alone would hit.',
+        verdict: verdictLine(index.move, chosen),
+        anchor: `Count is ${signed(tc)}: stand here at ${at} or higher.`,
+        evLine: leakCents > 0 ? costLine(leakCents) : 'Count play',
       },
     };
   }
@@ -154,18 +165,22 @@ export function evaluateMove(input: MoveEvalInput): Evaluation {
       const savedUnits = moveEV(evCtx, optimal) - moveEV(evCtx, instinct);
       const savedCents = Math.round(savedUnits * betCents);
       if (savedUnits >= 0.02 && savedCents >= 500) {
-        sharp = { text: `Sharp play: +${fmtUsd(savedCents)} EV saved vs common error`, savedCents };
+        sharp = { text: `Sharp play · saved ${fmtCost(savedCents)}`, savedCents };
       }
     }
     return { correct: true, chosenLabel: moveLabel(chosen), optimalLabel: moveLabel(optimal), leakCents: 0, category: null, copy: null, sharp, handLabel, upLabel };
   }
   const leak = Math.max(0, moveEV(evCtx, optimal) - moveEV(evCtx, chosen));
+  if (leak < NEAR_TIE_EV) {
+    // A coin flip (e.g. 16 v 10, stand vs hit): fine either way, so no coach card and no penalty.
+    return { correct: true, chosenLabel: moveLabel(chosen), optimalLabel: moveLabel(optimal), leakCents: 0, category: null, copy: null, sharp: null, handLabel, upLabel };
+  }
   const leakCents = Math.round(leak * betCents);
   const category = categorize(optimal, chosen, cards, up);
   const copy: CoachCopy = {
-    verdict: `You ${movePastTense(chosen)} on ${handLabel} → Optimal: ${moveLabel(optimal)}`,
-    anchor: anchorLine(up, rules, reasonFor(optimal, chosen, cards, up, rules)),
-    evLine: evDollarLine(leakCents, betCents),
+    verdict: verdictLine(optimal, chosen),
+    anchor: reasonFor(optimal, chosen, cards, up, rules),
+    evLine: costLine(leakCents),
   };
   return { correct: false, chosenLabel: moveLabel(chosen), optimalLabel: moveLabel(optimal), leakCents, category, copy, sharp: null, handLabel, upLabel };
 }
@@ -203,7 +218,7 @@ export function evaluateInsurance(input: InsuranceEvalInput): Evaluation {
   if (input.took === shouldTake) {
     const sharp =
       !input.took && edgeCents >= 500
-        ? { text: `Sharp play: declined ${name} (+${fmtUsd(edgeCents)} EV vs taking it)`, savedCents: edgeCents }
+        ? { text: `Sharp play · saved ${fmtCost(edgeCents)}`, savedCents: edgeCents }
         : null;
     return { ...base, correct: true, leakCents: 0, category: null, copy: null, sharp };
   }
@@ -215,9 +230,9 @@ export function evaluateInsurance(input: InsuranceEvalInput): Evaluation {
       category: 'Insurance / Even Money Trap',
       sharp: null,
       copy: {
-        verdict: `You took ${name} → Optimal: DECLINE`,
-        anchor: `Dealer shows A. Insurance pays 2:1 on a ~2.25:1 shot (~7.4% house edge).${input.evenMoney ? ' Even Money is the same bet in disguise.' : ''}`,
-        evLine: `House took ~${fmtUsd(edgeCents)} in expected value on this ${fmtUsd(input.betCents)} bet.`,
+        verdict: `DECLINE, not ${name.toLowerCase()}`,
+        anchor: input.evenMoney ? 'Even money is insurance in disguise.' : 'Insurance is a side bet with a 7% house edge.',
+        evLine: costLine(edgeCents),
       },
     };
   }
@@ -228,9 +243,9 @@ export function evaluateInsurance(input: InsuranceEvalInput): Evaluation {
     category: 'Insurance / Even Money Trap',
     sharp: null,
     copy: {
-      verdict: `You declined ${name} → Count says: TAKE IT`,
-      anchor: `Dealer shows A and True Count is +${input.trueCount.toFixed(1)}. At TC ≥ +3 the shoe is ten-rich enough that insurance flips positive.`,
-      evLine: `Index play (Illustrious 18 #1). Basic strategy alone would decline.`,
+      verdict: `${name.toUpperCase()}, not decline`,
+      anchor: `Count is ${signed(input.trueCount)}: take it at +3 or higher.`,
+      evLine: 'Count play',
     },
   };
 }
@@ -266,9 +281,9 @@ export function evaluateTilt(input: TiltInput): Evaluation | null {
     handLabel: 'Bet sizing',
     upLabel: '-',
     copy: {
-      verdict: `You raised to ${fmtUsd(input.newBetCents)} right after a ${fmtUsd(-input.lastNetCents)} loss → Optimal: FLAT BET`,
-      anchor: `The shoe has no memory. Chasing losses only raises risk of ruin: $10K is just 10 max bets.`,
-      evLine: `Extra house edge on the raise: ~${fmtUsd(leakCents)} this hand at ${input.rules.houseEdgePct}% edge.`,
+      verdict: 'SAME BET, not a raise',
+      anchor: `Raising after a loss chases it. The shoe has no memory.`,
+      evLine: costLine(leakCents),
     },
   };
 }

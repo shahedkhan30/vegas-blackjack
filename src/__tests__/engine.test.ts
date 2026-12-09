@@ -26,10 +26,19 @@ describe('hand evaluation', () => {
 });
 
 describe('shoe', () => {
-  it('6 decks, 312 cards, cut at 75% (234)', () => {
+  it('6 decks, 312 cards, one burn card, cut card ~1.5 decks from the back (75% +/- a quarter deck)', () => {
     const s = newShoe(6, 0.75, seededEntropy(1), 1);
     expect(s.cards.length).toBe(312);
-    expect(s.cutAt).toBe(234);
+    expect(s.burn).toBe(1);
+    expect(s.next).toBe(1);
+    const cuts = new Set<number>();
+    for (let seed = 1; seed <= 300; seed++) {
+      const cut = newShoe(6, 0.75, seededEntropy(seed), 1).cutAt;
+      expect(cut).toBeGreaterThanOrEqual(221);
+      expect(cut).toBeLessThanOrEqual(247);
+      cuts.add(cut);
+    }
+    expect(cuts.size).toBeGreaterThan(15); // placed by hand: not the same spot every shoe
     const counts = new Map<number, number>();
     for (const c of s.cards) counts.set(c.rank, (counts.get(c.rank) ?? 0) + 1);
     for (let r = 1; r <= 13; r++) expect(counts.get(r)).toBe(24);
@@ -201,7 +210,8 @@ describe('player moves', () => {
     expect(s.shoe.shuffleNo).toBe(1);
     const next = deal(s);
     expect(next.shoe.shuffleNo).toBe(2);
-    expect(next.shoe.next).toBe(4);
+    expect(next.shoe.next).toBe(5); // burn card + 4 dealt
+    expect(next.shoe.burn).toBe(1);
     expect(next.shoeSummary?.shuffleNo).toBe(1);
   });
   it('blocked mistake in Block & Correct mode does not execute and is graded once', () => {
@@ -224,7 +234,7 @@ describe('player moves', () => {
   it('play-through mistake executes and leaves a coach card + mistake tax', () => {
     let s = deal(rigged(['A', '10', '7', '7', '2']));
     s = act(s, 'stand'); // soft 18 vs 10 -> hit
-    expect(s.coach?.verdict).toBe('You Stood on Soft 18 → Optimal: HIT');
+    expect(s.coach?.verdict).toBe('HIT, not stand');
     expect(s.coach?.category).toBe('Soft Hand Trap');
     expect(s.stats.mistakeTaxCents).toBeGreaterThan(0);
     expect(s.log[0].category).toBe('Soft Hand Trap');

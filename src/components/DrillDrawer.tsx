@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { costOf } from './CoachCard';
 import { drillChoices, drillPrompt, generateDrillSpot, gradeDrill, type DrillChoice, type DrillSpot } from '../engine/drill';
 import { cryptoEntropy, xoshiro128ss } from '../engine/shoe';
 import type { Evaluation } from '../strategy/feedbackEngine';
@@ -90,14 +91,15 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
         <div ref={resultRef} className={`pop-in mt-3 rounded-xl border p-3 ${result.correct ? 'border-emerald-400/40 bg-emerald-500/10' : 'border-amber-400/40 bg-[#1a0f0c]'}`}>
           {result.correct ? (
             <div className="text-[14px] font-bold text-emerald-300">
-              Correct: {result.optimalLabel}. {result.sharp ? result.sharp.text.replace('Sharp play: ', '') : 'Clean.'}
+              Correct: {result.chosenLabel}{result.sharp ? ` · ${result.sharp.text.replace('Sharp play · ', '')}` : ''}
             </div>
           ) : (
             <>
-              <div className="text-[13.5px] font-extrabold text-amber-300">{result.copy?.verdict}</div>
-              <div className="mt-1 text-[12px] text-white/80">{result.copy?.anchor}</div>
-              <div className="mt-1 text-[12px] font-bold text-rose-300">{result.copy?.evLine}</div>
-              <span className="mt-1.5 inline-block rounded-full border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">{result.category}</span>
+              <div className="flex items-baseline gap-2">
+                <span className="text-[15px] font-extrabold text-amber-300">{result.copy?.verdict}</span>
+                {result.copy && costOf(result.copy.evLine) && <span className="tabular text-[13px] font-bold text-rose-300">−{costOf(result.copy.evLine)}</span>}
+              </div>
+              <div className="mt-0.5 text-[12.5px] text-white/75">{result.copy?.anchor}</div>
             </>
           )}
           <button onClick={next} className="mt-3 min-h-[52px] w-full rounded-xl bg-gold text-[16px] font-extrabold text-black">

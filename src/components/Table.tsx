@@ -6,7 +6,7 @@ import { MIN_BET_CENTS } from '../engine/rules';
 import type { GameState, PlayerHand } from '../engine/types';
 import { dealerBustProbability } from '../strategy/evCalculator';
 import { indexPlay } from '../strategy/indexPlays';
-import { cardOffset, fanWidth, handsLayout } from '../ui/layout';
+import { cardOffset, fanWidth, halfDeckLabel, handsLayout } from '../ui/layout';
 import { ChipStack } from './ChipStack';
 import { CoachCard } from './CoachCard';
 import { PlayingCard } from './PlayingCard';
@@ -51,7 +51,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
             </button>
             {pro && <CountHud view={view} />}
           </div>
-          <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} />
+          <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} total={state.shoe.cards.length} live={!!state.round && !settled} />
         </div>
         <div className="mt-1 flex flex-col items-center">
           <div className="flex items-end justify-center" style={{ minHeight: Math.round(cardW * 1.4) }}>
@@ -128,18 +128,27 @@ function Pill({ children, tone = 'dark', compact = false }: { children: React.Re
   );
 }
 
-function ShoeMeter({ dealt, cutAt }: { dealt: number; cutAt: number }) {
-  const pct = cutAt > 0 ? Math.max(0, Math.min(1, dealt / cutAt)) : 0;
+/**
+ * The shoe as a Vegas dealer runs it: cards left drain toward the red cut card, which sits about
+ * 1.5 decks from the back. When it comes out the round is finished ("Last hand"), then the dealer
+ * shuffles before the next deal and burns one card.
+ */
+function ShoeMeter({ dealt, cutAt, total, live }: { dealt: number; cutAt: number; total: number; live: boolean }) {
+  const left = Math.max(0, total - dealt);
+  const cutOut = cutAt > 0 && dealt >= cutAt;
+  const fill = total > 0 ? (left / total) * 100 : 0;
+  const cut = total > 0 && cutAt > 0 ? ((total - cutAt) / total) * 100 : 0;
+  const status = cutOut ? (live ? 'Last hand' : 'Shuffle') : `${halfDeckLabel(left)} decks`;
   return (
-    <div className="flex shrink-0 items-center gap-1.5" aria-label={`Shoe ${dealt} of ${cutAt} cards to the cut card`}>
+    <div className="flex shrink-0 items-center gap-1.5" aria-label={`Shoe: ${left} cards left${cutOut ? ', cut card is out' : ''}`}>
       <div className="text-right text-[9px] font-semibold uppercase leading-tight tracking-wider text-white/40">
         Shoe
         <br />
-        <span className="tabular text-white/60">{Math.round(pct * 100)}%</span>
+        <span className={`whitespace-nowrap normal-case tracking-normal text-[10px] ${cutOut ? 'font-bold text-rose-300' : 'tabular text-white/60'}`}>{status}</span>
       </div>
-      <div className="relative h-7 w-[46px] rounded-[5px] border border-gold/40 bg-black/40 p-[3px]">
-        <div className="h-full rounded-[3px] bg-gradient-to-r from-gold/70 to-gold-soft" style={{ width: `${Math.round(pct * 100)}%` }} />
-        <div className="absolute inset-y-0 right-[3px] w-[2px] bg-rose-500/80" title="cut card" />
+      <div className="relative h-7 w-[46px] overflow-hidden rounded-[5px] border border-gold/40 bg-black/40 p-[3px]">
+        <div className="h-full rounded-[3px] bg-gradient-to-r from-gold/70 to-gold-soft transition-[width] duration-300" style={{ width: `${fill}%` }} />
+        <div className="absolute inset-y-0 w-[2px] bg-rose-500" style={{ left: `calc(3px + (100% - 6px) * ${cut / 100})` }} title="cut card" />
       </div>
     </div>
   );
