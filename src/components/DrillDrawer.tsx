@@ -13,7 +13,7 @@ const LABEL: Record<DrillChoice, string> = {
   double: 'DOUBLE',
   split: 'SPLIT',
   surrender: 'SURRENDER',
-  insurance: 'TAKE IT',
+  insurance: 'INSURANCE',
   decline: 'DECLINE',
 };
 
@@ -44,6 +44,8 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
   };
   const choices = drillChoices(spot, rules);
   const prompt = drillPrompt(spot, rules, state.settings.hideTotals);
+  // Name the bet the way the table and the coach do: Even Money on a 3:2 natural, else Insurance.
+  const insuranceLabel = prompt === 'Even Money?' ? 'EVEN MONEY' : 'INSURANCE';
 
   return (
     <Sheet title="Tough Hands Drill" onClose={onClose} tall>
@@ -80,9 +82,9 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
             key={c}
             onClick={() => choose(c)}
             disabled={!!result}
-            className="min-h-[52px] rounded-xl bg-white/[0.09] text-[14px] font-extrabold tracking-wide text-white transition-transform active:scale-[0.97] disabled:opacity-50"
+            className="press min-h-[52px] rounded-xl bg-white/[0.09] text-[14px] font-extrabold tracking-wide text-white disabled:opacity-50"
           >
-            {LABEL[c]}
+            {c === 'insurance' ? insuranceLabel : LABEL[c]}
           </button>
         ))}
       </div>
@@ -95,14 +97,14 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
             </div>
           ) : (
             <>
-              <div className="flex items-baseline gap-2">
-                <span className="text-[15px] font-extrabold text-amber-300">{result.copy?.verdict}</span>
+              <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
+                <span className="text-[15px] font-extrabold text-amber-300 max-[359px]:text-[14px]">{result.copy?.verdict}</span>
                 {result.copy && costOf(result.copy.evLine) && <span className="tabular text-[13px] font-bold text-rose-300">−{costOf(result.copy.evLine)}</span>}
               </div>
               <div className="mt-0.5 text-[12.5px] text-white/75">{result.copy?.anchor}</div>
             </>
           )}
-          <button onClick={next} className="mt-3 min-h-[52px] w-full rounded-xl bg-gold text-[16px] font-extrabold text-black">
+          <button onClick={next} className="press mt-3 min-h-[52px] w-full rounded-xl bg-gold text-[16px] font-extrabold text-black">
             NEXT HAND
           </button>
         </div>

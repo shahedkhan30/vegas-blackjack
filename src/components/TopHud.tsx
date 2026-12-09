@@ -13,7 +13,7 @@ interface Props {
   onSettings: () => void;
 }
 
-const icon = 'flex h-11 w-11 items-center justify-center rounded-full text-gold-soft active:bg-white/10 disabled:text-white/20';
+const icon = 'press-icon flex h-11 w-11 items-center justify-center rounded-full text-gold-soft active:bg-white/10 disabled:text-white/20';
 
 export function TopHud({ state, displayCashCents, cheatDisabled, sheetsLocked = false, onScore, onCheat, onSettings }: Props) {
   const st = state.stats;

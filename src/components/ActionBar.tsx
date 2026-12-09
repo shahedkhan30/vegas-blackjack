@@ -10,7 +10,7 @@ interface Props {
   clockTotalMs: number;
 }
 
-const base = 'relative flex flex-col items-center justify-center rounded-xl font-extrabold tracking-wide transition-transform active:scale-[0.97] disabled:active:scale-100';
+const base = 'press relative flex flex-col items-center justify-center rounded-xl font-extrabold tracking-wide';
 
 export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props) {
   const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-soft ring-offset-2 ring-offset-[#0b100e]' : '');
@@ -64,7 +64,7 @@ export function ShotClockBar({ ms, total }: { ms: number; total: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-        <div className={`h-full rounded-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ width: `${pct * 100}%`, transition: 'width 100ms linear' }} />
+        <div className={`h-full origin-left rounded-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ transform: `scaleX(${pct})`, transition: 'transform 100ms linear' }} />
       </div>
       <span className={`w-[92px] text-right text-[11px] font-bold tabular ${late ? 'text-rose-400' : 'text-white/60'}`}>
         {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}
@@ -80,7 +80,7 @@ export function ShotClockStrip({ ms, total }: { ms: number; total: number }) {
   return (
     <>
       <div className="absolute inset-x-0 top-0 h-[3px] bg-white/10">
-        <div className={`h-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ width: `${pct * 100}%`, transition: 'width 100ms linear' }} />
+        <div className={`h-full origin-left ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ transform: `scaleX(${pct})`, transition: 'transform 100ms linear' }} />
       </div>
       <span className={`absolute right-2.5 top-2 text-[11px] font-bold tabular ${late ? 'text-rose-400' : 'text-white/60'}`}>
         {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}

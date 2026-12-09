@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconClose } from './Icons';
 
 interface Props {
@@ -8,45 +8,92 @@ interface Props {
   tall?: boolean;
 }
 
-/** Full-width mobile bottom sheet: drag handle (drag down or tap) and tap-outside dismiss. Scrolls inside, never the page. */
+/** Sheet exit time; matches .sheet-panel[data-state='closed'] in index.css. */
+export const SHEET_EXIT_MS = 200;
+/** A flick faster than this (px/ms) dismisses, however short the drag. */
+const FLICK_VELOCITY = 0.11;
+const DISMISS_DISTANCE = 80;
+
+/** Upward drag past the top: the further you pull, the less it moves. */
+function rubberBand(d: number): number {
+  return d >= 0 ? d : -Math.sqrt(-d) * 2;
+}
+
+/**
+ * Full-width mobile bottom sheet: drag the handle down (or flick it) to dismiss, tap the handle or
+ * outside to close. Enters on the iOS drawer curve, exits faster, and snaps back if the drag is short.
+ */
 export function Sheet({ title, onClose, children, tall = false }: Props) {
-  const startY = useRef<number | null>(null);
-  const [drag, setDrag] = useState(0);
+  const drag = useRef<{ y: number; t: number; id: number } | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [state, setState] = useState<'closed' | 'open'>('closed');
+  const closing = useRef(false);
+
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Mount closed, flush that style, then open: the enter transition runs without waiting on a frame.
+    panel.current?.getBoundingClientRect();
+    setState('open');
+  }, []);
+
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    setDragging(false);
+    setOffset(0);
+    setState('closed');
+    setTimeout(onClose, SHEET_EXIT_MS);
+  };
 
   const onDown = (e: React.PointerEvent) => {
-    startY.current = e.clientY;
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (drag.current) return; // ignore a second finger mid-drag
+    drag.current = { y: e.clientY, t: performance.now(), id: e.pointerId };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); // keep the drag if the finger leaves the handle
+    } catch {
+      /* pointer already released */
+    }
+    setDragging(true);
   };
   const onMove = (e: React.PointerEvent) => {
-    if (startY.current === null) return;
-    setDrag(Math.max(0, e.clientY - startY.current));
+    if (!drag.current || e.pointerId !== drag.current.id) return;
+    setOffset(rubberBand(e.clientY - drag.current.y));
   };
-  const onUp = () => {
-    if (startY.current === null) return;
-    const d = drag;
-    startY.current = null;
-    setDrag(0);
-    if (d > 80 || d < 6) onClose();
+  const onUp = (e: React.PointerEvent) => {
+    if (!drag.current || e.pointerId !== drag.current.id) return;
+    const d = e.clientY - drag.current.y;
+    const velocity = d / Math.max(1, performance.now() - drag.current.t);
+    drag.current = null;
+    setDragging(false);
+    if (d > DISMISS_DISTANCE || velocity > FLICK_VELOCITY || Math.abs(d) < 6) close();
+    else setOffset(0); // transition carries it back
+  };
+  const onCancel = () => {
+    drag.current = null;
+    setDragging(false);
+    setOffset(0);
   };
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end">
-      <div className="absolute inset-0 bg-black/60 fade-in" onClick={onClose} aria-hidden />
+      <div className="sheet-backdrop absolute inset-0 bg-black/60" data-state={state} onClick={close} aria-hidden />
       <div
+        ref={panel}
         role="dialog"
         aria-label={title}
-        className={`relative sheet-up flex flex-col rounded-t-2xl border-t border-gold/40 bg-[#0d1512] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
-        style={{ transform: drag ? `translateY(${drag}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }}
+        data-state={state}
+        data-dragging={dragging}
+        className={`sheet-panel relative flex flex-col rounded-t-2xl border-t border-gold/40 bg-[#0d1512] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
+        style={{ transform: state === 'open' && offset ? `translateY(${offset}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div
           className="flex h-7 shrink-0 cursor-grab items-center justify-center"
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
-          onPointerCancel={() => {
-            startY.current = null;
-            setDrag(0);
-          }}
+          onPointerCancel={onCancel}
           style={{ touchAction: 'none' }}
           aria-label="Drag down to close"
         >
@@ -54,7 +101,7 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
         </div>
         <div className="flex shrink-0 items-center justify-between px-4 pb-2">
           <h2 className="font-serif text-lg tracking-wide text-gold">{title}</h2>
-          <button onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-white/70 active:bg-white/10" aria-label="Close">
+          <button onClick={close} className="press-icon -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-white/70 active:bg-white/10" aria-label="Close">
             <IconClose />
           </button>
         </div>
@@ -78,7 +125,7 @@ export function Toggle({ label, sub, checked, onChange, disabled = false }: { la
         {sub && <span className="block text-xs text-white/45">{sub}</span>}
       </span>
       <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-emerald' : 'bg-white/15'}`}>
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out) ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
       </span>
     </button>
   );
@@ -92,7 +139,7 @@ export function Segmented<T extends string>({ value, options, onChange, disabled
           key={o.value}
           disabled={disabled}
           onClick={() => onChange(o.value)}
-          className={`min-h-[44px] flex-1 rounded-lg px-2 text-sm font-semibold transition-colors ${value === o.value ? 'bg-gold text-black' : 'text-white/70'}`}
+          className={`press min-h-[44px] flex-1 rounded-lg px-2 text-sm font-semibold ${value === o.value ? 'bg-gold text-black' : 'text-white/70'}`}
         >
           {o.label}
         </button>

@@ -10,7 +10,7 @@ interface Props {
   onOpenSettings: () => void;
 }
 
-const btn = 'min-h-[48px] rounded-xl font-bold active:scale-[0.97] transition-transform disabled:opacity-35 disabled:active:scale-100';
+const btn = 'press min-h-[48px] rounded-xl font-bold disabled:opacity-35';
 
 /** Betting phase: presets, chip tray, and a full-width DEAL. Short stacks get a single ALL-IN. */
 export function BetControls({ state, onSetBet, onDeal, onOpenSettings }: Props) {

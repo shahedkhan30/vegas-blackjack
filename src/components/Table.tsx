@@ -20,9 +20,14 @@ interface Props {
   onBetTap: () => void;
   onOpenDrill: () => void;
   bettingEditable: boolean;
+  /** Short table message (shuffle, reset). Sits over the felt rule text: clear of the shoe row, the bet circle and the cards. */
+  toast?: string | null;
 }
 
-export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, onOpenDrill, bettingEditable }: Props) {
+/** Toast lifetime; matches .toast-life in index.css. */
+export const TOAST_MS = 3200;
+
+export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, onOpenDrill, bettingEditable, toast = null }: Props) {
   const rules = rulesOf(state);
   const roundId = state.round?.id ?? 0;
   const settled = !!state.round?.complete && !reveal.animating;
@@ -45,7 +50,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
               onClick={onOpenDrill}
               disabled={reveal.animating}
               aria-label="Tough Hands Drill"
-              className="relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-[''] active:bg-gold/20 disabled:opacity-40"
+              className="press relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-[''] active:bg-gold/20 disabled:opacity-40"
             >
               Drill
             </button>
@@ -93,6 +98,13 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
           </div>
         )}
         <SharpPill state={state} />
+        {toast && (
+          <div className="pointer-events-none absolute inset-x-0 top-1 z-30 flex justify-center px-4">
+            <div key={toast} role="status" className="toast-life rounded-full border border-gold/40 bg-black/85 px-3 py-1.5 text-center text-[12px] text-gold-soft shadow-lg">
+              {toast}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Player zone */}
@@ -147,7 +159,7 @@ function ShoeMeter({ dealt, cutAt, total, live }: { dealt: number; cutAt: number
         <span className={`whitespace-nowrap normal-case tracking-normal text-[10px] ${cutOut ? 'font-bold text-rose-300' : 'tabular text-white/60'}`}>{status}</span>
       </div>
       <div className="relative h-7 w-[46px] overflow-hidden rounded-[5px] border border-gold/40 bg-black/40 p-[3px]">
-        <div className="h-full rounded-[3px] bg-gradient-to-r from-gold/70 to-gold-soft transition-[width] duration-300" style={{ width: `${fill}%` }} />
+        <div className="h-full origin-left rounded-[3px] bg-gradient-to-r from-gold/70 to-gold-soft transition-transform duration-300 ease-(--ease-out)" style={{ transform: `scaleX(${fill / 100})` }} />
         <div className="absolute inset-y-0 w-[2px] bg-rose-500" style={{ left: `calc(3px + (100% - 6px) * ${cut / 100})` }} title="cut card" />
       </div>
     </div>
@@ -160,7 +172,6 @@ function CountHud({ view }: { view: TableView }) {
     <div className="flex h-7 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/40 px-2 text-[10px] font-bold tabular text-sky-200">
       <span>RC {sign(view.runningCount)}</span>
       <span>TC {sign(Math.round(view.trueCount * 10) / 10)}</span>
-      <span className="text-white/40">{view.decksLeft.toFixed(1)}d</span>
     </div>
   );
 }

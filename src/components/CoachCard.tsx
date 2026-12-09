@@ -18,13 +18,13 @@ export function CoachCard({ coach, onDismiss }: { coach: Coach; onDismiss: () =>
     >
       <button
         onClick={onDismiss}
-        className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-white/60 active:text-white"
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/60 active:text-white"
         aria-label="Dismiss coach card"
       >
         <IconClose />
       </button>
       <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
-        <span className="text-[15px] font-extrabold leading-tight text-amber-300">{coach.verdict}</span>
+        <span className="text-[15px] font-extrabold leading-tight text-amber-300 max-[359px]:text-[14px]">{coach.verdict}</span>
         {cost ? (
           <span className="shrink-0 tabular text-[13px] font-bold text-rose-300">−{cost}</span>
         ) : (

@@ -7,7 +7,7 @@ import { DrillDrawer } from './components/DrillDrawer';
 import { InsuranceModal } from './components/InsuranceModal';
 import { ScorecardDrawer } from './components/ScorecardDrawer';
 import { SettingsDrawer } from './components/SettingsDrawer';
-import { Table } from './components/Table';
+import { Table, TOAST_MS } from './components/Table';
 import { TopHud } from './components/TopHud';
 import { availableMoves, roundActive, rulesOf } from './engine/gameReducer';
 import { cryptoEntropy } from './engine/shoe';
@@ -101,7 +101,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
+    const t = setTimeout(() => setToast(null), TOAST_MS);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -170,14 +170,10 @@ export default function App() {
         onBetTap={() => setBet(Math.max(0, state.betCents - 5000))}
         onOpenDrill={() => openSheet('drill')}
         bettingEditable={!revealing && state.phase === 'betting' && (editingBet || !state.round?.complete)}
+        toast={toast}
       />
       <footer className="obsidian relative flex shrink-0 flex-col justify-end border-t border-gold/20 px-3 pb-2 pt-2">{bottom}</footer>
 
-      {toast && (
-        <div className="pointer-events-none absolute inset-x-0 top-14 z-50 flex justify-center px-4">
-          <div className="pop-in rounded-full border border-gold/40 bg-black/85 px-3 py-1.5 text-center text-[12px] text-gold-soft shadow-lg">{toast}</div>
-        </div>
-      )}
 
       {sheet === 'settings' && (
         <SettingsDrawer
