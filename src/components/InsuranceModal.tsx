@@ -33,10 +33,10 @@ export function InsuranceModal({ state, onDecide, clockMs, clockTotalMs }: Props
       : 'Pays 2:1 if the dealer has blackjack';
   // Kept no taller than the action bar (clock folded into the top edge) so the player's hand stays in view on a 553px-tall screen.
   return (
-    <div className="slide-up relative overflow-hidden rounded-[24px] bg-white px-3 pb-3 pt-2.5 shadow-[0_-6px_24px_rgba(0,0,0,0.1)]">
+    <div className="slide-up relative overflow-hidden rounded-[24px] bg-white px-3 pb-3 pt-2 short:pb-2 shadow-[0_-6px_24px_rgba(0,0,0,0.1)]">
       {clockMs !== null && <ShotClockStrip ms={clockMs} total={clockTotalMs} />}
       <div className="mb-1.5 text-center">
-        <div className="wide text-[17px] font-black leading-6 text-ink">{offer.evenMoney ? 'Even money?' : 'Insurance?'}</div>
+        <div className="wide text-[17px] font-black leading-6 text-ink short:leading-5">{offer.evenMoney ? 'Even money?' : 'Insurance?'}</div>
         <div className="text-[12.5px] leading-4 text-ink/60">{copy}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">

@@ -1,7 +1,6 @@
 import { BET_STEP_CENTS, isShortStack, isValidBet, MAX_BET_CENTS, maxPresetLabel, MIN_BET_CENTS, reserveNote, STARTING_BANKROLL_CENTS } from '../engine/rules';
 import { fmtUsd } from '../engine/money';
 import type { GameState } from '../engine/types';
-import { Chip } from './ChipStack';
 import { IconMinus, IconPlus } from './Icons';
 
 interface Props {
@@ -14,10 +13,20 @@ interface Props {
 
 const btn = 'press min-h-[46px] rounded-full font-bold disabled:opacity-35 short:min-h-[40px]';
 /** The felt-green casino button with a gold pinstripe: DEAL, REBET, ALL-IN. */
-const primary = `${btn} wide flex w-full flex-col items-center justify-center bg-felt font-black text-white shadow-[inset_0_0_0_1.5px_rgba(232,193,90,0.55),0_6px_16px_rgba(15,102,64,0.3)] short:min-h-[52px]`;
+const primary = `${btn} wide flex w-full flex-col items-center justify-center bg-deal font-black text-white shadow-[inset_0_0_0_1.5px_rgba(232,193,90,0.55),0_6px_16px_rgba(15,102,64,0.3)] short:min-h-[48px]`;
 const quiet = 'bg-white text-ink shadow-[inset_0_0_0_1px_#e2e2e2]';
 
-/** Betting phase: chip tray, a −/+ bet stepper, and a full-width DEAL. Short stacks get a single ALL-IN. */
+/** The biggest bet this stack can place: table max, in whole $50 steps. */
+export function maxAffordableBet(cash: number): number {
+  return Math.min(MAX_BET_CENTS, Math.floor(cash / BET_STEP_CENTS) * BET_STEP_CENTS);
+}
+
+/** True when the felt shows the chips: a normal stack (a short stack plays all-in; $0 resets). */
+export function chipsOnFelt(cash: number): boolean {
+  return cash > 0 && !isShortStack(cash);
+}
+
+/** Betting phase: a −/+ bet stepper and a full-width DEAL (the chips sit on the felt). Short stacks get a single ALL-IN. */
 export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
   const cash = state.cashCents;
   const bet = state.betCents;
@@ -25,8 +34,8 @@ export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
   if (cash === 0) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="text-center text-[14px] text-ink/70">
-          Bankroll is <b className="text-rose-700">$0</b>. Stats stay; the bankroll starts over.
+        <div className="text-center text-[14px] text-on-page/70">
+          Bankroll is <b className="text-loss">$0</b>. Stats stay; the bankroll starts over.
         </div>
         <button onClick={onReset} className={`${primary} min-h-[56px] text-[17px]`}>
           RESET TO {fmtUsd(STARTING_BANKROLL_CENTS)}
@@ -38,7 +47,7 @@ export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
   if (isShortStack(cash)) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="text-center text-[13px] leading-snug text-ink/70">
+        <div className="text-center text-[13px] leading-snug text-on-page/70">
           {fmtUsd(cash)} is under the $250 minimum. Play it all-in; lose it and you can reset.
         </div>
         <button
@@ -54,31 +63,16 @@ export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
     );
   }
 
-  const maxAffordable = Math.min(MAX_BET_CENTS, Math.floor(cash / BET_STEP_CENTS) * BET_STEP_CENTS);
-  const add = (c: number) => onSetBet(Math.min(maxAffordable, bet + c));
+  const maxAffordable = maxAffordableBet(cash);
   const valid = isValidBet(bet, cash);
   // − steps $50 down to the $250 minimum, then clears; + jumps straight to the minimum, then steps $50.
   const lower = bet > MIN_BET_CENTS ? Math.max(MIN_BET_CENTS, bet - BET_STEP_CENTS) : 0;
   const raise = bet < MIN_BET_CENTS ? MIN_BET_CENTS : Math.min(maxAffordable, bet + BET_STEP_CENTS);
-  const round = `press-icon flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${quiet} disabled:opacity-35`;
+  const round = `press-icon flex h-11 w-11 short:h-10 short:w-10 shrink-0 items-center justify-center rounded-full ${quiet} disabled:opacity-35`;
   const edge = `${btn} ${quiet} shrink-0 px-3.5 text-[13px]`;
 
   return (
-    <div className="flex flex-col gap-2.5 short:gap-1.5">
-      {/* Chip tray: tap a chip to add it to the bet. */}
-      <div className="flex items-center justify-around">
-        {[5000, 10000, 25000, 50000].map((c) => (
-          <button
-            key={c}
-            onClick={() => add(c)}
-            disabled={bet + c > maxAffordable}
-            aria-label={`Add ${fmtUsd(c)}`}
-            className="press-icon flex h-[52px] w-[52px] items-center justify-center rounded-full drop-shadow-[0_3px_4px_rgba(0,0,0,0.18)] disabled:opacity-30 short:h-11 short:w-11"
-          >
-            <Chip cents={c} size={50} />
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2.5 short:gap-2">
       {/* Stepper: the bet itself, with − and + in $50 steps and the table limits at the ends. */}
       <div className="flex items-center gap-1.5">
         <button onClick={() => onSetBet(MIN_BET_CENTS)} disabled={bet === MIN_BET_CENTS} className={edge}>
@@ -87,7 +81,7 @@ export function BetControls({ state, onSetBet, onDeal, onReset }: Props) {
         <button onClick={() => onSetBet(lower)} disabled={bet === 0} aria-label="Lower bet" className={round}>
           <IconMinus />
         </button>
-        <div className="wide min-w-0 flex-1 text-center text-[24px] font-black tabular text-ink" aria-live="polite">
+        <div className="wide min-w-0 flex-1 text-center text-[24px] font-black tabular text-on-page" aria-live="polite">
           {fmtUsd(bet)}
         </div>
         <button onClick={() => onSetBet(raise)} disabled={bet >= maxAffordable} aria-label="Raise bet" className={round}>

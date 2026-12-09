@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sound } from './audio/soundEngine';
 import { ActionBar } from './components/ActionBar';
-import { BetControls, SettledBar } from './components/BetControls';
+import { BetControls, chipsOnFelt, maxAffordableBet, SettledBar } from './components/BetControls';
 import { CheatSheetDrawer } from './components/CheatSheetDrawer';
-import { DrillDrawer } from './components/DrillDrawer';
+import { LearnDrawer } from './components/LearnDrawer';
 import { InsuranceModal } from './components/InsuranceModal';
 import { ScorecardDrawer } from './components/ScorecardDrawer';
 import { SettingsDrawer } from './components/SettingsDrawer';
@@ -133,7 +133,7 @@ export default function App() {
   // result or unlock reset/rules early), no bet edits.
   const revealing = reveal.animating;
   const cheatDisabled = revealing || (state.settings.trainingMode === 'hard' && roundActive(state));
-  const cardW = Math.round(Math.max(44, Math.min(68, vp.w * 0.16, vp.h * 0.088)));
+  const cardW = Math.round(Math.max(44, Math.min(68, vp.w * 0.16, vp.h * 0.084)));
   const clockTotalMs = state.settings.shotClockSeconds * 1000;
   const openSheet = (name: Exclude<SheetName, null>) => {
     if (!revealing) setSheet(name);
@@ -147,9 +147,12 @@ export default function App() {
     }
   };
 
+  const bettingEditable = !revealing && state.phase === 'betting' && (editingBet || !state.round?.complete);
+
   let bottom: React.ReactNode;
   if (revealing) {
-    bottom = <div className="flex min-h-[56px] flex-1 items-center justify-center text-[14px] font-semibold text-ink/45">Dealer's turn…</div>;
+    // HIT and STAND stay where they were, dimmed, so nothing under the thumb moves while the dealer plays.
+    bottom = <ActionBar avail={avail} onMove={() => {}} hint={null} clockMs={null} clockTotalMs={clockTotalMs} waiting />;
   } else if (state.phase === 'insurance') {
     bottom = <InsuranceModal state={state} onDecide={decideInsurance} clockMs={clockMs} clockTotalMs={clockTotalMs} />;
   } else if (state.phase === 'playing') {
@@ -181,11 +184,16 @@ export default function App() {
         viewportW={vp.w}
         onDismissCoach={() => dispatch({ type: 'DISMISS_COACH' })}
         onBetTap={() => setBet(state.betCents > MIN_BET_CENTS ? Math.max(MIN_BET_CENTS, state.betCents - BET_STEP_CENTS) : 0)}
-        bettingEditable={!revealing && state.phase === 'betting' && (editingBet || !state.round?.complete)}
+        bettingEditable={bettingEditable}
+        chips={
+          bettingEditable && chipsOnFelt(state.cashCents)
+            ? { betCents: state.betCents, maxCents: maxAffordableBet(state.cashCents), size: vp.h <= 700 ? 44 : 50, onAdd: (c) => setBet(Math.min(maxAffordableBet(state.cashCents), state.betCents + c)) }
+            : null
+        }
         toast={toast}
       />
-      {/* A floor under the footer so the felt doesn't jump as the controls change between deal, play and reveal. */}
-      <footer className="relative flex min-h-[128px] shrink-0 flex-col justify-end px-4 pb-3 pt-1 short:min-h-0 short:pb-2">{bottom}</footer>
+      {/* One fixed height for every state (bet, play, dealer's turn, result), so the felt never moves. */}
+      <footer data-clock={state.settings.shotClock ? '' : undefined} className="foot relative flex shrink-0 flex-col justify-end px-4 pb-3 pt-1 short:pb-2">{bottom}</footer>
       </div>
 
 
@@ -202,7 +210,7 @@ export default function App() {
       {sheet === 'score' && <ScorecardDrawer state={state} onClose={() => setSheet(null)} onClearStats={() => dispatch({ type: 'CLEAR_STATS' })} />}
       {sheet === 'cheat' && <CheatSheetDrawer rules={rules} onClose={() => setSheet(null)} />}
       {sheet === 'drill' && (
-        <DrillDrawer state={state} rules={rules} onClose={() => setSheet(null)} onResult={(correct, leakCents) => dispatch({ type: 'DRILL_RESULT', correct, leakCents })} />
+        <LearnDrawer state={state} rules={rules} onClose={() => setSheet(null)} onResult={(correct, leakCents) => dispatch({ type: 'DRILL_RESULT', correct, leakCents })} />
       )}
     </div>
   );

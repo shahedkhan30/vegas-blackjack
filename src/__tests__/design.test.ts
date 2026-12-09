@@ -69,7 +69,7 @@ describe('motion', () => {
 describe('press feedback', () => {
   it('every primary control scales on press', () => {
     expect(rule('.press:active:not(:disabled)')).toContain('scale(0.97)');
-    for (const f of ['ActionBar.tsx', 'BetControls.tsx', 'InsuranceModal.tsx', 'DrillDrawer.tsx', 'TopHud.tsx', 'Sheet.tsx', 'Table.tsx']) {
+    for (const f of ['ActionBar.tsx', 'BetControls.tsx', 'InsuranceModal.tsx', 'LearnDrawer.tsx', 'TopHud.tsx', 'Sheet.tsx', 'Table.tsx']) {
       expect(components[f], f).toMatch(/\bpress(-icon)?\b/);
     }
   });

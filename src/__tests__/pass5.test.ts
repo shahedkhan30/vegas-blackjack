@@ -103,7 +103,7 @@ describe('sheets and copy', () => {
   });
 
   it('drill buttons match the table casing; only HIT and STAND are all caps', () => {
-    const drill = src('components/DrillDrawer.tsx');
+    const drill = src('components/LearnDrawer.tsx');
     expect(drill).toMatch(/double: 'Double'/);
     expect(drill).not.toMatch(/'DECLINE'|'EVEN MONEY'|NEXT HAND/);
   });

@@ -41,12 +41,11 @@ export const IconSurrender = ({ size = 18 }: { size?: number }) => (
   </svg>
 );
 
-/** Drill: a target, for practicing the hard spots. */
-export const IconDrill = ({ size = 20 }: { size?: number }) => (
+/** Learn the game: an open book. */
+export const IconLearn = ({ size = 20 }: { size?: number }) => (
   <svg {...bold} width={size} height={size} aria-hidden>
-    <circle cx="12" cy="12" r="8.5" />
-    <circle cx="12" cy="12" r="4.5" />
-    <circle cx="12" cy="12" r="0.9" fill="currentColor" />
+    <path d="M12 6.5C10.2 5.1 7.6 4.5 4 4.6v13.2c3.6-.1 6.2.5 8 1.9 1.8-1.4 4.4-2 8-1.9V4.6c-3.6-.1-6.2.5-8 1.9z" />
+    <path d="M12 6.5v13.2" />
   </svg>
 );
 

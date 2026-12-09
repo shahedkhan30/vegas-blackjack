@@ -18,6 +18,11 @@
   --color-ivory: #faf8f2;
   --color-crimson: #9f1d2d;
   --color-emerald: #0f7a4f;
+  /* Text and marks that sit straight on the page (header, bet amount, status lines), the felt-green DEAL
+     button, and loss red. The full-felt layout swaps these. */
+  --color-on-page: #111111;
+  --color-loss: #be123c;
+  --color-deal: #0f6640;
   --font-sans: "Archivo Variable", -apple-system, "SF Pro Text", system-ui, sans-serif;
   --font-serif: "Archivo Variable", -apple-system, system-ui, sans-serif;
 }
@@ -93,6 +98,27 @@ button:disabled {
 @media (min-width: 431px) {
   .app-shell {
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 30px 80px rgba(0, 0, 0, 0.18);
+  }
+}
+
+/* Layout variation (?felt=full): the felt is the whole page. Header and controls sit on the cloth,
+   the table loses its rail and frame, and the printed arcs carry the table shape. */
+/* Controls under the felt: one height for every state, the tallest one (HIT/STAND with the move pills; the
+   insurance card is kept to the same height). Bet, play, the dealer's turn and the result all sit
+   bottom-aligned inside it, so the felt above never moves. The chips live on the felt, not here.
+   The shot clock adds a row, so it gets its own height: the felt only moves when that setting changes. */
+.foot {
+  height: 132px;
+}
+.foot[data-clock] {
+  height: 160px;
+}
+@media (max-height: 700px) {
+  .foot {
+    height: 114px;
+  }
+  .foot[data-clock] {
+    height: 140px;
   }
 }
 

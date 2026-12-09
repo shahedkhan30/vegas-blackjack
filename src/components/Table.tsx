@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { availableMoves, rulesOf, tableView, type TableView } from '../engine/gameReducer';
 import { handTotal, totalLabel } from '../engine/hand';
 import { fmtShort, fmtUsd } from '../engine/money';
@@ -7,7 +7,7 @@ import type { GameState, PlayerHand } from '../engine/types';
 import { dealerBustProbability } from '../strategy/evCalculator';
 import { indexPlay } from '../strategy/indexPlays';
 import { cardOffset, fanWidth, halfDeckLabel, handsLayout } from '../ui/layout';
-import { ChipStack } from './ChipStack';
+import { Chip, ChipStack } from './ChipStack';
 import { CoachCard } from './CoachCard';
 import { PlayingCard } from './PlayingCard';
 
@@ -21,12 +21,23 @@ interface Props {
   bettingEditable: boolean;
   /** Short table message (shuffle, reset). Sits over the felt rule text: clear of the shoe row, the bet circle and the cards. */
   toast?: string | null;
+  /** While the bet can change: the chips lie on the felt where your cards go. */
+  chips?: ChipRack | null;
+}
+
+export interface ChipRack {
+  betCents: number;
+  maxCents: number;
+  size: number;
+  onAdd: (cents: number) => void;
 }
 
 /** Toast lifetime; matches .toast-life in index.css. */
 export const TOAST_MS = 3200;
 
-export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, bettingEditable, toast = null }: Props) {
+export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, bettingEditable, toast = null, chips = null }: Props) {
+  const feltRef = useRef<HTMLDivElement>(null);
+  const felt = useSize(feltRef);
   const rules = rulesOf(state);
   const roundId = state.round?.id ?? 0;
   const settled = !!state.round?.complete && !reveal.animating;
@@ -40,14 +51,15 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
   const flag = pro ? indexFlag(state, view) : null;
 
   return (
-    <div className="felt felt-table relative mx-3 mb-3 mt-1 flex min-h-0 flex-1 flex-col short:mb-2 short:mt-0">
+    <div ref={feltRef} className="felt felt-table relative mx-3 mb-3 mt-2 flex min-h-0 flex-1 flex-col short:mb-2 short:mt-1.5">
       {/* Dealer zone */}
-      <div className="relative z-10 flex-none px-4 pt-3 short:pt-2">
-        <div className="flex h-7 items-center justify-between gap-1.5 short:absolute short:inset-x-4 short:top-2 short:z-10">
+      {/* The shoe and count pills sit well inside the gold pinstripe, clear of the curved corner. */}
+      <div className="relative z-10 flex-none px-5 pt-[18px] short:pt-3">
+        <div className="flex h-7 items-center justify-between gap-1.5 short:absolute short:inset-x-5 short:top-3.5 short:z-10">
           <div className="flex min-w-0 items-center gap-1.5">{pro && <CountHud view={view} />}</div>
           <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} total={state.shoe.cards.length} live={!!state.round && !settled} />
         </div>
-        <div className="mt-1 flex flex-col items-center">
+        <div className="mt-4 flex flex-col items-center short:mt-1">
           <div className="flex items-end justify-center" style={{ minHeight: Math.round(cardW * 1.4) }}>
             {state.dealer.slice(0, Math.max(2, reveal.shownCount)).map((card, i) => {
               const isHole = i === 1;
@@ -96,10 +108,69 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
         )}
       </div>
 
-      {/* Player zone */}
-      <div className="flex-none px-3 pb-5 short:pb-3" style={splitLift(state.hands.length)}>
-        <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} />
+      {/* Player zone: your cards, or while you bet, the chips (same height, so nothing above shifts). */}
+      <div className="flex-none px-3 pb-5 short:pb-2" style={chips ? undefined : splitLift(state.hands.length)}>
+        <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} empty={!!chips} />
       </div>
+      {chips && felt && <ChipArc rack={chips} feltW={felt.w} feltH={felt.h} />}
+    </div>
+  );
+}
+
+/** The felt's size, for laying the chips along its curved edge. */
+function useSize(ref: React.RefObject<HTMLElement | null>): { w: number; h: number } | null {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setSize((s) => (s && s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return size;
+}
+
+const RACK = [5000, 10000, 25000, 50000];
+/** Where each chip sits along the arc: -1 is the left end, 1 the right. */
+const RACK_AT = [-0.75, -0.25, 0.25, 0.75];
+
+/**
+ * Betting: the chips lie along the felt's curved bottom edge, where your cards go, each turned to follow
+ * the curve. The felt's bottom is a half-ellipse (border-radius 50% / 16%), so the chips ride a smaller
+ * ellipse inside it, clear of the rail and the gold pinstripe. Tap a chip to add it to the bet.
+ */
+function ChipArc({ rack, feltW, feltH }: { rack: ChipRack; feltW: number; feltH: number }) {
+  const { size, betCents, maxCents, onAdd } = rack;
+  const inset = size / 2 + 20;
+  const rx = feltW / 2 - inset;
+  const ry = Math.max(6, feltH * 0.16 - inset);
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10" role="group" aria-label="Chips">
+      {RACK.map((c, i) => {
+        const u = RACK_AT[i];
+        const k = Math.sqrt(1 - u * u);
+        const x = feltW / 2 + u * rx;
+        const y = inset + ry * (1 - k);
+        const deg = (Math.atan((-(ry / rx) * u) / k) * 180) / Math.PI;
+        return (
+          <button
+            key={c}
+            onClick={() => onAdd(c)}
+            disabled={betCents + c > maxCents}
+            aria-label={`Add ${fmtUsd(c)}`}
+            className="press-icon pointer-events-auto absolute rounded-full disabled:opacity-30"
+            style={{ left: x - size / 2, bottom: y - size / 2, width: size, height: size }}
+          >
+            <span className="pop-in block" style={{ animationDelay: `${i * 30}ms` }}>
+              <span className="block drop-shadow-[0_3px_3px_rgba(0,0,0,0.35)]" style={{ transform: `rotate(${deg.toFixed(1)}deg)` }}>
+                <Chip cents={c} size={size} />
+              </span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -245,7 +316,7 @@ function MidCenter({ state, settled, bettingEditable, onBetTap }: { state: GameS
       onClick={editable ? onBetTap : undefined}
       disabled={!editable}
       aria-label={editable ? 'Lower bet' : 'Bet'}
-      className="press-icon flex h-[clamp(54px,8.5dvh,78px)] w-[clamp(54px,8.5dvh,78px)] items-center justify-center rounded-full border-2 border-gold-soft/80 bg-black/5"
+      className="press-icon flex h-[clamp(54px,8.5dvh,78px)] w-[clamp(54px,8.5dvh,78px)] short:h-12 short:w-12 items-center justify-center rounded-full border-2 border-gold-soft/80 bg-black/5"
     >
       {amount > 0 ? <ChipStack cents={amount} size={26} /> : <span className="text-[12px] font-bold text-gold-soft/70">Bet</span>}
     </button>
@@ -302,7 +373,7 @@ function splitLift(hands: number): React.CSSProperties | undefined {
   return { paddingBottom: `max(20px, calc((100dvh - 250px) * ${k} + 10px))` };
 }
 
-function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: GameState; cardW: number; viewportW: number; settled: boolean; hideTotals: boolean }) {
+function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { state: GameState; cardW: number; viewportW: number; settled: boolean; hideTotals: boolean; empty: boolean }) {
   const hands = state.hands;
   const roundId = state.round?.id ?? 0;
   const multi = hands.length > 1;
@@ -312,6 +383,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: 
   const h = layout.cardH;
   const lastBetHidden = !live && !settled;
 
+  if (empty) return <div style={{ height: h + 46 }} aria-hidden />;
   if (hands.length === 0) {
     return <div style={{ height: h + 46 }} className="flex items-center justify-center text-[11px] uppercase tracking-[0.25em] text-white/25">Place your bet</div>;
   }

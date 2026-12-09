@@ -9,6 +9,8 @@ interface Props {
   hint: PlayerMove | null;
   clockMs: number | null;
   clockTotalMs: number;
+  /** Dealer's turn: same buttons, dimmed and inert, with a status line where the pills were. */
+  waiting?: boolean;
 }
 
 /** Reasons that only say the move doesn't apply to this hand: the pill is hidden instead of greyed out. */
@@ -18,18 +20,19 @@ const NOT_THIS_HAND = new Set(['Not a pair', 'Not offered', 'After split', 'Firs
  * Doubles, splits and surrender sit above as small pills (only the ones this hand can use; a pill
  * you can't afford stays, dimmed, with what it needs). HIT and STAND own the thumb zone.
  */
-export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props) {
+export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs, waiting = false }: Props) {
   const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-ink ring-offset-2 ring-offset-page' : '');
   const secondary: { m: PlayerMove; label: string; Icon: typeof IconDouble }[] = [
     { m: 'double', label: 'Double', Icon: IconDouble },
     { m: 'split', label: 'Split', Icon: IconSplit },
     { m: 'surrender', label: 'Surrender', Icon: IconSurrender },
   ];
-  const shown = secondary.filter(({ m }) => avail[m].ok || !NOT_THIS_HAND.has(avail[m].reason ?? ''));
+  const shown = waiting ? [] : secondary.filter(({ m }) => avail[m].ok || !NOT_THIS_HAND.has(avail[m].reason ?? ''));
   return (
     <div className="flex flex-col gap-2.5 short:gap-2">
       {clockMs !== null && <ShotClockBar ms={clockMs} total={clockTotalMs} />}
       <div className="flex min-h-[44px] items-center gap-2 [justify-content:safe_center] short:min-h-[40px]">
+        {waiting && <span className="text-[14px] font-semibold text-on-page/55">Dealer's turn…</span>}
         {shown.map(({ m, label, Icon }) => {
           const a = avail[m];
           return (
@@ -53,14 +56,14 @@ export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props)
       <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => onMove('hit')}
-          disabled={!avail.hit.ok}
+          disabled={waiting || !avail.hit.ok}
           className={`press wide min-h-[62px] rounded-full bg-casino-red short:min-h-[54px] text-[22px] font-black text-white shadow-[0_6px_16px_rgba(200,16,46,0.3)] disabled:opacity-40 ${ring('hit')}`}
         >
           HIT
         </button>
         <button
           onClick={() => onMove('stand')}
-          disabled={!avail.stand.ok}
+          disabled={waiting || !avail.stand.ok}
           className={`press wide min-h-[62px] rounded-full bg-ink short:min-h-[54px] text-[22px] font-black text-white shadow-[0_6px_16px_rgba(0,0,0,0.25)] disabled:opacity-40 ${ring('stand')}`}
         >
           STAND
@@ -75,10 +78,10 @@ export function ShotClockBar({ ms, total }: { ms: number; total: number }) {
   const late = ms === 0;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-on-page/10">
         <div className={`h-full origin-left rounded-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ transform: `scaleX(${pct})`, transition: 'transform 100ms linear' }} />
       </div>
-      <span className={`w-[110px] text-right text-[12px] font-bold tabular ${late ? 'text-rose-700' : 'text-ink/55'}`}>
+      <span className={`w-[110px] text-right text-[12px] font-bold tabular ${late ? 'text-loss' : 'text-on-page/55'}`}>
         {late ? 'Dealer waiting' : `${Math.ceil(ms / 1000)}s`}
       </span>
     </div>
