@@ -177,7 +177,8 @@ export interface Settings {
   coachTiming: CoachTiming;
   shotClock: boolean;
   shotClockSeconds: number;
-  hideTotals: boolean;
+  /** The total pill under each hand. Off by default: count your own cards, like at the casino. */
+  showTotals: boolean;
   proCountHud: boolean;
   sound: boolean;
   peekStrategy: boolean;

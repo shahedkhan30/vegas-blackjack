@@ -348,9 +348,9 @@ describe('P1-8/P1-9/P1-10 and P2 polish', () => {
     expect(reserveNote(20000, 20000)).toBeNull(); // short stack: ALL-IN has its own copy
   });
 
-  it('P2-16: True Felt drill prompt hides the hand total', () => {
+  it('P2-16: with hand totals off, the drill prompt hides the hand total', () => {
     const spot: DrillSpot = { id: 1, kind: 'soft', cards: cards('A', '7'), up: c('9') };
-    expect(drillPrompt(spot, S17, false)).toBe('Soft 18 vs 9');
-    expect(drillPrompt(spot, S17, true)).toBe('Your move vs 9');
+    expect(drillPrompt(spot, S17, true)).toBe('Soft 18 vs 9');
+    expect(drillPrompt(spot, S17, false)).toBe('Your move vs 9');
   });
 });

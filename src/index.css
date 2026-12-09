@@ -23,6 +23,8 @@
   --color-on-page: #111111;
   --color-loss: #be123c;
   --color-deal: #0f6640;
+  /* Disabled icons: one solid light grey. A see-through ink would darken wherever two strokes cross. */
+  --color-dim: #c4c4be;
   --font-sans: "Archivo Variable", -apple-system, "SF Pro Text", system-ui, sans-serif;
   --font-serif: "Archivo Variable", -apple-system, system-ui, sans-serif;
 }

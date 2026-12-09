@@ -5,7 +5,8 @@ import { isNatural } from '../engine/hand';
 import { paysThreeToTwo } from '../engine/rules';
 import { cryptoEntropy, xoshiro128ss } from '../engine/shoe';
 import type { Evaluation } from '../strategy/feedbackEngine';
-import { basics, cheatCodes, insuranceLesson, lessonFor, type CheatCode, type Lesson } from '../strategy/lessons';
+import { basics, cheatCodes, insuranceLesson, lessonFor, tableGuide, type CheatCode, type Lesson } from '../strategy/lessons';
+import { TileSection } from './LearnTiles';
 import type { GameState, Rules } from '../engine/types';
 import { PlayingCard } from './PlayingCard';
 import { Segmented, Sheet } from './Sheet';
@@ -64,17 +65,8 @@ export function LearnDrawer({ state, rules, onClose, onResult }: { state: GameSt
 function Basics({ rules, onNext }: { rules: Rules; onNext: () => void }) {
   return (
     <>
-      <ol className="flex flex-col gap-2">
-        {basics(rules).map((l, i) => (
-          <li key={l.rule} className="flex gap-3 rounded-2xl bg-white p-3">
-            <span className="wide flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-felt text-[13px] font-black text-white">{i + 1}</span>
-            <div className="min-w-0">
-              <div className="text-[15px] font-bold leading-snug text-ink">{l.rule}</div>
-              <div className="mt-0.5 text-[13.5px] leading-snug text-ink/65">{l.because}</div>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <TileSection section={{ title: 'Basics', cols: 2, codes: basics(rules) }} />
+      <TileSection section={tableGuide(rules)} />
       <NextButton onClick={onNext}>Next: cheat codes</NextButton>
     </>
   );
@@ -83,22 +75,30 @@ function Basics({ rules, onNext }: { rules: Rules; onNext: () => void }) {
 function Codes({ rules, onNext }: { rules: Rules; onNext: () => void }) {
   return (
     <>
-      <div className="mb-2 px-1 text-[12.5px] text-ink/55">{rules.name} table · follow these and you play like a pro</div>
+      <TableBanner rules={rules} />
       {cheatCodes(rules).map((section) => (
-        <section key={section.title} className="mb-4">
-          <h3 className="mb-1.5 px-1 text-[13px] font-bold text-ink/60">{section.title}</h3>
-          {section.note && <p className="mb-2 px-1 text-[12.5px] leading-snug text-ink/55">{section.note}</p>}
-          <ul className="flex flex-col gap-2">
-            {section.codes.map((c) => (
-              <li key={c.rule}>
-                <CodeCard code={c} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <TileSection key={section.title} section={section} />
       ))}
       <NextButton onClick={onNext}>Practice a hand</NextButton>
     </>
+  );
+}
+
+/** Which table these cheat codes are for, in the felt's own words. */
+function TableBanner({ rules }: { rules: Rules }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-white px-3 py-2.5">
+      <div className="min-w-0">
+        <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-gold-ink">Your table</div>
+        <div className="text-[15px] font-bold text-ink">{rules.name}</div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className={`wide rounded-full px-2.5 py-1 text-[10.5px] font-black ${rules.hitSoft17 ? 'bg-casino-red text-white' : 'bg-ink text-white'}`}>
+          {rules.hitSoft17 ? 'HITS SOFT 17' : 'STANDS ON ALL 17s'}
+        </span>
+        <span className="wide rounded-full bg-[#d9d9d4] px-2.5 py-1 text-[10.5px] font-black text-ink">{rules.lateSurrender ? 'SURRENDER OK' : 'NO SURRENDER'}</span>
+      </div>
+    </div>
   );
 }
 
@@ -157,7 +157,7 @@ function Practice({ state, rules, onResult, active }: { state: GameState; rules:
     setResult(null);
   };
   const choices = drillChoices(spot, rules);
-  const prompt = drillPrompt(spot, rules, state.settings.hideTotals);
+  const prompt = drillPrompt(spot, rules, state.settings.showTotals);
   // Name the bet the way the table and the coach do: Even Money on a 3:2 natural, else Insurance.
   const insuranceLabel = prompt === 'Even money?' ? 'Even money' : 'Insurance';
   const lesson: Lesson =

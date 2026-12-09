@@ -68,7 +68,10 @@ describe('Learn the game: lessons match the chart', () => {
         for (const h of hardHands(9)) expect(move(h, u) === 'double', `9 vs ${u}`).toBe(['3', '4', '5', '6'].includes(u));
         // Always hit 8 or less; always stand on 17 or more.
         for (const t of [5, 6, 7, 8]) for (const h of hardHands(t)) expect(move(h, u)).toBe('hit');
-        for (const t of [17, 18, 19]) for (const h of hardHands(t)) expect(move(h, u)).toBe('stand');
+        // Hits-soft-17 tables with surrender also give up 17 against an Ace.
+        const giveUp17 = rules.hitSoft17 && rules.lateSurrender && u === 'A';
+        for (const h of hardHands(17)) expect(move(h, u), `17 vs ${u}`).toBe(giveUp17 ? 'surrender' : 'stand');
+        for (const t of [18, 19]) for (const h of hardHands(t)) expect(move(h, u)).toBe('stand');
         // Stand on 12 only against 4-6; stand on 13-16 against 2-6; against 7+ hit (or give up).
         for (const h of hardHands(12)) expect(move(h, u) === 'stand', `12 vs ${u}`).toBe(['4', '5', '6'].includes(u));
         for (const t of [13, 14, 15, 16]) {
@@ -82,7 +85,8 @@ describe('Learn the game: lessons match the chart', () => {
       // Give up 16 against 9, 10, Ace and 15 against 10 (only where surrender is offered).
       for (const u of UPS) {
         for (const h of hardHands(16)) expect(move(h, u) === 'surrender', `16 vs ${u}`).toBe(rules.lateSurrender && ['9', '10', 'A'].includes(u));
-        for (const h of hardHands(15)) expect(move(h, u) === 'surrender', `15 vs ${u}`).toBe(rules.lateSurrender && u === '10');
+        const fifteen = rules.hitSoft17 ? ['10', 'A'] : ['10'];
+        for (const h of hardHands(15)) expect(move(h, u) === 'surrender', `15 vs ${u}`).toBe(rules.lateSurrender && fifteen.includes(u));
       }
     });
 
@@ -95,7 +99,8 @@ describe('Learn the game: lessons match the chart', () => {
         expect(move('A', '9', u)).toBe('stand');
         expect(move('A', '8', u)).toBe(rules.hitSoft17 && u === '6' ? 'double' : 'stand');
         expect(move('A', 'A', u)).toBe('split');
-        expect(move('8', '8', u)).toBe('split');
+        // Hits-soft-17 tables with surrender: give up two 8s against an Ace.
+        expect(move('8', '8', u)).toBe(rules.hitSoft17 && rules.lateSurrender && u === 'A' ? 'surrender' : 'split');
         expect(move('10', '10', u)).toBe('stand');
         expect(move('5', '5', u)).not.toBe('split');
         const v = upHigh(u);
@@ -173,7 +178,7 @@ describe('header and felt', () => {
     // Each chip turns to follow the felt's bottom curve, mirrored left to right.
     expect(table).toMatch(/rotate\(\$\{deg\.toFixed\(1\)\}deg\)/);
     // Same height as the cards, so the bet circle above never shifts.
-    expect(table).toMatch(/if \(empty\) return <div style=\{\{ height: h \+ 46 \}\} aria-hidden \/>/);
+    expect(table).toMatch(/if \(empty\) return <div style=\{\{ height: h \+ HAND_EXTRA \}\} aria-hidden \/>/);
     expect(app).toMatch(/bettingEditable && chipsOnFelt\(state\.cashCents\)/);
   });
   it("HIT and STAND stay in place, dimmed, during the dealer's turn", () => {
@@ -185,5 +190,19 @@ describe('header and felt', () => {
     expect(table).toMatch(/short:inset-x-5 short:top-3\.5/);
     // The dealer's cards start well below the pill, not right under it.
     expect(table).toMatch(/mt-4 flex flex-col items-center short:mt-1/);
+  });
+});
+
+describe('dimmed top-bar icons', () => {
+  const hud = src('components/TopHud.tsx');
+  it('turn solid light grey, not see-through ink', () => {
+    // See-through ink darkens wherever two strokes cross (the cheat-sheet grid looked patchy).
+    expect(src('index.css')).toMatch(/--color-dim: #c4c4be;/);
+    const btn = hud.match(/const iconBtn = [\s\S]*?;\n/)?.[0] ?? '';
+    expect(btn).not.toMatch(/text-on-page\/\d+/);
+    expect(hud).not.toMatch(/cheatDisabled \? 'text-on-page\//);
+    expect(hud).toMatch(/\$\{dim \? 'text-dim' : 'text-on-page'\}/);
+    expect(hud).toMatch(/disabled:text-dim/);
+    expect(hud).toMatch(/className=\{iconBtn\(cheatDisabled\)\}/);
   });
 });

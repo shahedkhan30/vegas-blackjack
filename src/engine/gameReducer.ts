@@ -38,7 +38,7 @@ export function defaultSettings(): Settings {
     coachTiming: 'playThrough',
     shotClock: false,
     shotClockSeconds: 10,
-    hideTotals: false,
+    showTotals: false,
     proCountHud: false,
     sound: true,
     peekStrategy: false,
@@ -289,7 +289,8 @@ export function sanitizeSettings(s: Settings): Settings {
     coachTiming: s.coachTiming === 'blockCorrect' ? 'blockCorrect' : 'playThrough',
     shotClock: typeof s.shotClock === 'boolean' ? s.shotClock : d.shotClock,
     shotClockSeconds: Number.isFinite(s.shotClockSeconds) ? Math.min(30, Math.max(5, Math.round(s.shotClockSeconds))) : d.shotClockSeconds,
-    hideTotals: typeof s.hideTotals === 'boolean' ? s.hideTotals : d.hideTotals,
+    // New key: older saves (which only had hideTotals) start with totals off, the new default.
+    showTotals: typeof s.showTotals === 'boolean' ? s.showTotals : d.showTotals,
     proCountHud: typeof s.proCountHud === 'boolean' ? s.proCountHud : d.proCountHud,
     sound: typeof s.sound === 'boolean' ? s.sound : d.sound,
     peekStrategy: typeof s.peekStrategy === 'boolean' ? s.peekStrategy : d.peekStrategy,

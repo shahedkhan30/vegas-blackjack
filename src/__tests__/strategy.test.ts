@@ -9,6 +9,8 @@ import { c, cards } from './helpers';
 const UPS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
 const S17 = RULESETS.highLimit;
 const H17 = RULESETS.mainFloor;
+/** An H17 table without surrender (neither Wynn/Encore shoe; still a rule the engine must handle). */
+const H17_NO_LS: Rules = { ...H17, lateSurrender: false };
 
 /** Independent transcription of the plan's verified matrices ("S17/H17" cells split explicitly). */
 const parse = (s: string) => s.trim().split(/\s+/);
@@ -120,12 +122,13 @@ describe('fallback precedence', () => {
     expect(recommendedMove(ctx(cards('10', '6'), '10', S17))).toBe('surrender');
     expect(recommendedMove(ctx(cards('10', '2', '4'), '10', S17))).toBe('hit');
     expect(recommendedMove(ctx(cards('10', '6'), '10', S17, { canSurrender: false }))).toBe('hit');
-    expect(recommendedMove(ctx(cards('10', '6'), '10', H17))).toBe('hit'); // Main Floor: no surrender
+    expect(recommendedMove(ctx(cards('10', '6'), '10', H17_NO_LS))).toBe('hit'); // an H17 table with no surrender
+    expect(recommendedMove(ctx(cards('10', '6'), '10', H17))).toBe('surrender'); // Main floor offers surrender
   });
   it('Rs -> Stand: H17 17 vs A without surrender', () => {
     const rulesLS: Rules = { ...H17, lateSurrender: true };
     expect(recommendedMove(ctx(cards('10', '7'), 'A', rulesLS))).toBe('surrender');
-    expect(recommendedMove(ctx(cards('10', '7'), 'A', H17))).toBe('stand');
+    expect(recommendedMove(ctx(cards('10', '7'), 'A', H17_NO_LS))).toBe('stand');
     expect(recommendedMove(ctx(cards('10', '4', '3'), 'A', rulesLS))).toBe('stand');
   });
   it('Rp -> P -> hard total: 8,8 vs A (H17 + LS)', () => {
@@ -134,7 +137,7 @@ describe('fallback precedence', () => {
     expect(recommendedMove(ctx(cards('8', '8'), 'A', rulesLS, { canSurrender: false }))).toBe('split');
     // 5th 8 at the 4-hand cap, post-split: hard 16 vs A -> Rh -> no surrender -> Hit
     expect(recommendedMove(ctx(cards('8', '8'), 'A', rulesLS, { canSurrender: false, canSplit: false }))).toBe('hit');
-    expect(recommendedMove(ctx(cards('8', '8'), 'A', H17))).toBe('split'); // Main Floor has no surrender
+    expect(recommendedMove(ctx(cards('8', '8'), 'A', H17_NO_LS))).toBe('split'); // no surrender: split
   });
   it('P -> total when split is unavailable', () => {
     expect(recommendedMove(ctx(cards('9', '9'), '2', S17, { canSplit: false }))).toBe('stand'); // hard 18

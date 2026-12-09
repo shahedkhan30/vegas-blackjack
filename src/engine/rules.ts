@@ -10,7 +10,8 @@ export const RULESETS: Record<RulesetId, Rules> = {
   highLimit: {
     id: 'highLimit',
     name: 'High-limit',
-    short: 'Dealer stands on 17 · surrender',
+    // Wynn/Encore high-limit 6-deck shoe ($500 min, sometimes $100 when slow): S17, DAS, late surrender.
+    short: 'Stands on all 17s · surrender',
     decks: 6,
     penetration: 0.75,
     hitSoft17: false,
@@ -24,15 +25,16 @@ export const RULESETS: Record<RulesetId, Rules> = {
   mainFloor: {
     id: 'mainFloor',
     name: 'Main floor',
-    short: 'Dealer hits soft 17',
+    // Wynn/Encore main-floor 6-deck shoe ($100 min): H17, DAS, late surrender.
+    short: 'Hits soft 17 · surrender',
     decks: 6,
     penetration: 0.75,
     hitSoft17: true,
     blackjackPays: { num: 3, den: 2 },
     doubleAfterSplit: true,
-    lateSurrender: false,
+    lateSurrender: true,
     maxHands: 4,
-    houseEdgePct: 0.64,
+    houseEdgePct: 0.53,
     feltArc: 'BLACKJACK PAYS 3 TO 2  •  DEALER HITS SOFT 17  •  INSURANCE PAYS 2 TO 1',
   },
   sixFive: {

@@ -91,14 +91,14 @@ export function generateDrillSpot(rng: Rng, id: number): DrillSpot {
   return { id, kind, cards, up: card(rng, up) };
 }
 
-/** Prompt under the drill cards. Respects True Felt (hideTotals): no hand total printed. */
-export function drillPrompt(spot: DrillSpot, rules: Rules, hideTotals: boolean): string {
+/** Prompt under the drill cards. With hand totals off, no total is printed. */
+export function drillPrompt(spot: DrillSpot, rules: Rules, showTotals: boolean): string {
   if (spot.kind === 'insurance') {
     if (!isNatural(spot.cards)) return 'Insurance?';
     return paysThreeToTwo(rules) ? 'Even money?' : 'Blackjack (pays 6:5). Insurance?';
   }
   const up = spot.up.rank === 1 ? 'A' : String(Math.min(10, spot.up.rank));
-  return hideTotals ? `Your move vs ${up}` : `${describeHand(spot.cards)} vs ${up}`;
+  return showTotals ? `${describeHand(spot.cards)} vs ${up}` : `Your move vs ${up}`;
 }
 
 export function drillChoices(spot: DrillSpot, rules: Rules): DrillChoice[] {

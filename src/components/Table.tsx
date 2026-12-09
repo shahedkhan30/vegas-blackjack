@@ -41,7 +41,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
   const rules = rulesOf(state);
   const roundId = state.round?.id ?? 0;
   const settled = !!state.round?.complete && !reveal.animating;
-  const hideTotals = state.settings.hideTotals;
+  const showTotals = state.settings.showTotals;
   const up = state.dealer[0];
   const coachVisible = !!state.coach;
   const ringUp = !!state.coach?.ringUpcard && !!up;
@@ -73,8 +73,9 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
             })}
             {state.dealer.length === 0 && <div className="text-[11px] uppercase tracking-[0.25em] text-white/25">Dealer</div>}
           </div>
-          <div className="mt-1 flex h-5 items-center gap-1.5 whitespace-nowrap">
-            {state.dealer.length > 0 && !hideTotals && (
+          {/* 8px under the cards (not 4): the total pill needs air, and the rest of the felt moves down with it. */}
+          <div className="mt-2 flex h-5 items-center gap-1.5 whitespace-nowrap">
+            {state.dealer.length > 0 && showTotals && (
               <Pill>{reveal.holeShown ? totalLabel(state.dealer.slice(0, reveal.shownCount), settled) : totalLabel([state.dealer[0]])}</Pill>
             )}
             {state.settings.trainingMode === 'guided' && up && !reveal.holeShown && (
@@ -110,7 +111,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
 
       {/* Player zone: your cards, or while you bet, the chips (same height, so nothing above shifts). */}
       <div className="flex-none px-3 pb-5 short:pb-2" style={chips ? undefined : splitLift(state.hands.length)}>
-        <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} empty={!!chips} />
+        <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} showTotals={showTotals} empty={!!chips} />
       </div>
       {chips && felt && <ChipArc rack={chips} feltW={felt.w} feltH={felt.h} />}
     </div>
@@ -373,7 +374,13 @@ function splitLift(hands: number): React.CSSProperties | undefined {
   return { paddingBottom: `max(20px, calc((100dvh - 250px) * ${k} + 10px))` };
 }
 
-function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { state: GameState; cardW: number; viewportW: number; settled: boolean; hideTotals: boolean; empty: boolean }) {
+/**
+ * Height a hand adds under its cards: 6 top pad + 8 gap + 20 total row + 2 gap + 20 badge row + 4 bottom pad.
+ * The empty spot (betting, chips on the felt) uses the same height, so the bet circle never moves on the deal.
+ */
+const HAND_EXTRA = 60;
+
+function PlayerHands({ state, cardW, viewportW, settled, showTotals, empty }: { state: GameState; cardW: number; viewportW: number; settled: boolean; showTotals: boolean; empty: boolean }) {
   const hands = state.hands;
   const roundId = state.round?.id ?? 0;
   const multi = hands.length > 1;
@@ -383,12 +390,12 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { 
   const h = layout.cardH;
   const lastBetHidden = !live && !settled;
 
-  if (empty) return <div style={{ height: h + 46 }} aria-hidden />;
+  if (empty) return <div style={{ height: h + HAND_EXTRA }} aria-hidden />;
   if (hands.length === 0) {
-    return <div style={{ height: h + 46 }} className="flex items-center justify-center text-[11px] uppercase tracking-[0.25em] text-white/25">Place your bet</div>;
+    return <div style={{ height: h + HAND_EXTRA }} className="flex items-center justify-center text-[11px] uppercase tracking-[0.25em] text-white/25">Place your bet</div>;
   }
   return (
-    <div className="flex items-end justify-center gap-1" style={{ minHeight: h + 46 }}>
+    <div className="flex items-end justify-center gap-1" style={{ minHeight: h + HAND_EXTRA }}>
       {hands.map((hand, hi) => {
         const n = hand.cards.length;
         const offset = cardOffset(layout, n, multi);
@@ -397,7 +404,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { 
         const badge = settled ? resultBadge(hand) : null;
         const showBadge = !!badge && !lastBetHidden;
         const dim = settled && (hand.outcome === 'bust' || hand.outcome === 'lose' || hand.outcome === 'surrender');
-        const total = !hideTotals && (
+        const total = showTotals && (
           <Pill tone={active ? 'gold' : 'light'} compact={multi}>
             {handTotal(hand.cards).total > 21 ? handTotal(hand.cards).total : totalLabel(hand.cards, hand.done || settled)}
           </Pill>
@@ -416,7 +423,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { 
             {multi ? (
               // Split boxes are narrow: total on its own line, then the wager, which the result badge replaces at settlement.
               <>
-                <div className="mt-1 flex h-5 items-center">{total}</div>
+                <div className="mt-2 flex h-5 items-center">{total}</div>
                 <div className="mt-0.5 flex h-5 items-center whitespace-nowrap">
                   {badgeEl || (
                     <span className="text-[10.5px] font-bold text-gold-soft tabular">
@@ -428,7 +435,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals, empty }: { 
               </>
             ) : (
               <>
-                <div className="mt-1 flex h-5 items-center gap-1 whitespace-nowrap">
+                <div className="mt-2 flex h-5 items-center gap-1 whitespace-nowrap">
                   {total}
                   {hand.doubled && <span className="text-[10px] font-bold text-gold-soft">2×</span>}
                 </div>
