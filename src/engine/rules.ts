@@ -1,0 +1,88 @@
+import type { Cents, Rules, RulesetId } from './types';
+
+export const STARTING_BANKROLL_CENTS: Cents = 1_000_000;
+export const MIN_BET_CENTS: Cents = 25_000;
+export const MAX_BET_CENTS: Cents = 100_000;
+export const BET_STEP_CENTS: Cents = 5_000;
+
+export const RULESETS: Record<RulesetId, Rules> = {
+  highLimit: {
+    id: 'highLimit',
+    name: 'Vegas High-Limit',
+    short: '3:2 · S17 · DAS · LS',
+    decks: 6,
+    penetration: 0.75,
+    hitSoft17: false,
+    blackjackPays: { num: 3, den: 2 },
+    doubleAfterSplit: true,
+    lateSurrender: true,
+    maxHands: 4,
+    houseEdgePct: 0.28,
+    feltArc: 'BLACKJACK PAYS 3 TO 2  •  DEALER STANDS ON ALL 17s  •  INSURANCE PAYS 2 TO 1',
+  },
+  mainFloor: {
+    id: 'mainFloor',
+    name: 'Strip Main Floor',
+    short: '3:2 · H17 · DAS · No Surrender',
+    decks: 6,
+    penetration: 0.75,
+    hitSoft17: true,
+    blackjackPays: { num: 3, den: 2 },
+    doubleAfterSplit: true,
+    lateSurrender: false,
+    maxHands: 4,
+    houseEdgePct: 0.64,
+    feltArc: 'BLACKJACK PAYS 3 TO 2  •  DEALER HITS SOFT 17  •  INSURANCE PAYS 2 TO 1',
+  },
+  sixFive: {
+    id: 'sixFive',
+    name: '6:5 Tourist Trap',
+    short: '6:5 · H17 · DAS · No Surrender',
+    decks: 6,
+    penetration: 0.75,
+    hitSoft17: true,
+    blackjackPays: { num: 6, den: 5 },
+    doubleAfterSplit: true,
+    lateSurrender: false,
+    maxHands: 4,
+    houseEdgePct: 2.0,
+    feltArc: 'BLACKJACK PAYS 6 TO 5  •  DEALER HITS SOFT 17  •  INSURANCE PAYS 2 TO 1',
+  },
+};
+
+export const RULESET_IDS: readonly RulesetId[] = ['highLimit', 'mainFloor', 'sixFive'];
+
+/** Natural payout, rounded down to the cent like a casino rounding down to chips. */
+export function blackjackWinCents(betCents: Cents, rules: Rules): Cents {
+  return Math.floor((betCents * rules.blackjackPays.num) / rules.blackjackPays.den);
+}
+
+/**
+ * A bet is valid when:
+ *  - cash >= $250: a $50 multiple in [$250, $1,000] and <= cash;
+ *  - 0 < cash < $250: exactly the remaining stack (ALL-IN), so a short stack never soft-locks.
+ */
+export function isValidBet(betCents: Cents, cashCents: Cents): boolean {
+  if (!Number.isInteger(betCents) || !Number.isInteger(cashCents)) return false;
+  if (cashCents <= 0) return false;
+  if (cashCents < MIN_BET_CENTS) return betCents === cashCents;
+  return (
+    betCents % BET_STEP_CENTS === 0 &&
+    betCents >= MIN_BET_CENTS &&
+    betCents <= MAX_BET_CENTS &&
+    betCents <= cashCents
+  );
+}
+
+export function isShortStack(cashCents: Cents): boolean {
+  return cashCents > 0 && cashCents < MIN_BET_CENTS;
+}
+
+/** Closest valid bet to `desired` for the given cash (0 when broke, the whole stack when short). */
+export function normalizeBet(desired: Cents, cashCents: Cents): Cents {
+  if (cashCents <= 0) return 0;
+  if (cashCents < MIN_BET_CENTS) return cashCents;
+  const maxAffordable = Math.min(MAX_BET_CENTS, Math.floor(cashCents / BET_STEP_CENTS) * BET_STEP_CENTS);
+  const stepped = Math.round(desired / BET_STEP_CENTS) * BET_STEP_CENTS;
+  return Math.min(maxAffordable, Math.max(MIN_BET_CENTS, stepped));
+}
