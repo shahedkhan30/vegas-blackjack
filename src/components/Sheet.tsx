@@ -100,7 +100,7 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
         aria-label={title}
         data-state={state}
         data-dragging={dragging}
-        className={`sheet-panel relative flex flex-col rounded-t-[28px] bg-page text-ink shadow-[0_-10px_40px_rgba(0,0,0,0.2)] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
+        className={`sheet-panel relative flex flex-col rounded-t-[28px] bg-sheet text-ink shadow-[0_-10px_40px_rgba(0,0,0,0.2)] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
         style={{ transform: state === 'open' && offset ? `translateY(${offset}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div

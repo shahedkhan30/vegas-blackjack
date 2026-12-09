@@ -5,7 +5,10 @@
 
 @theme {
   /* Light casino: a bright room, a green Vegas felt, gold print, black and gold buttons. */
-  --color-page: #f2f2f0;
+  /* One white from the status bar down, so the home-screen app has no band at the top. */
+  --color-page: #ffffff;
+  /* Sheets keep a soft grey so their white cards stand out. */
+  --color-sheet: #f2f2f0;
   --color-ink: #111111;
   --color-felt: #0f6640;
   --color-felt-dark: #0a4d30;
@@ -38,7 +41,8 @@ body,
 html,
 body {
   margin: 0;
-  background: #e6e6e3;
+  /* Same white as the app: iOS paints the status bar strip with this color. */
+  background: var(--color-page);
   color: #111111;
   overscroll-behavior: none;
   overflow: hidden;
@@ -98,6 +102,11 @@ button:disabled {
 }
 
 @media (min-width: 431px) {
+  /* Desktop only: a grey surround frames the phone-width app. */
+  html,
+  body {
+    background: #e6e6e3;
+  }
   .app-shell {
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 30px 80px rgba(0, 0, 0, 0.18);
   }
