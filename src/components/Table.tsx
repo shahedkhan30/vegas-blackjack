@@ -45,7 +45,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
               onClick={onOpenDrill}
               disabled={reveal.animating}
               aria-label="Tough Hands Drill"
-              className="relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] active:bg-gold/20 disabled:opacity-40"
+              className="relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-[''] active:bg-gold/20 disabled:opacity-40"
             >
               Drill
             </button>
