@@ -78,14 +78,14 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end">
-      <div className="sheet-backdrop absolute inset-0 bg-black/60" data-state={state} onClick={close} aria-hidden />
+      <div className="sheet-backdrop absolute inset-0 bg-black/45" data-state={state} onClick={close} aria-hidden />
       <div
         ref={panel}
         role="dialog"
         aria-label={title}
         data-state={state}
         data-dragging={dragging}
-        className={`sheet-panel relative flex flex-col rounded-t-2xl border-t border-gold/40 bg-[#0d1512] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
+        className={`sheet-panel relative flex flex-col rounded-t-[28px] bg-page text-ink shadow-[0_-10px_40px_rgba(0,0,0,0.2)] ${tall ? 'h-[92%]' : 'max-h-[88%]'}`}
         style={{ transform: state === 'open' && offset ? `translateY(${offset}px)` : undefined, paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div
@@ -97,11 +97,11 @@ export function Sheet({ title, onClose, children, tall = false }: Props) {
           style={{ touchAction: 'none' }}
           aria-label="Drag down to close"
         >
-          <div className="h-1.5 w-11 rounded-full bg-white/25" />
+          <div className="h-1.5 w-11 rounded-full bg-ink/15" />
         </div>
         <div className="flex shrink-0 items-center justify-between px-4 pb-2">
-          <h2 className="font-serif text-lg tracking-wide text-gold">{title}</h2>
-          <button onClick={close} className="press-icon -mr-2 flex h-11 w-11 items-center justify-center rounded-full text-white/70 active:bg-white/10" aria-label="Close">
+          <h2 className="wide text-[24px] font-black text-ink">{title}</h2>
+          <button onClick={close} className="press-icon -mr-2 flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink/70 shadow-sm active:bg-ink/10" aria-label="Close">
             <IconClose />
           </button>
         </div>
@@ -118,14 +118,14 @@ export function Toggle({ label, sub, checked, onChange, disabled = false }: { la
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-white/5 py-2 text-left disabled:opacity-40"
+      className="flex min-h-[56px] w-full items-center justify-between gap-3 border-b border-ink/[0.06] px-4 py-2 text-left last:border-b-0 disabled:opacity-40"
     >
       <span>
-        <span className="block text-[15px] text-white/90">{label}</span>
-        {sub && <span className="block text-xs text-white/45">{sub}</span>}
+        <span className="block text-[16px] font-semibold text-ink">{label}</span>
+        {sub && <span className="block text-[12.5px] text-ink/50">{sub}</span>}
       </span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-emerald' : 'bg-white/15'}`}>
-        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out) ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+      <span className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors ${checked ? 'bg-felt' : 'bg-ink/15'}`}>
+        <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ease-(--ease-out) ${checked ? 'translate-x-[23px]' : 'translate-x-[3px]'}`} />
       </span>
     </button>
   );
@@ -133,13 +133,13 @@ export function Toggle({ label, sub, checked, onChange, disabled = false }: { la
 
 export function Segmented<T extends string>({ value, options, onChange, disabled = false }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean }) {
   return (
-    <div className={`flex rounded-xl bg-white/5 p-1 ${disabled ? 'opacity-40' : ''}`}>
+    <div className={`flex rounded-full bg-ink/[0.06] p-1 ${disabled ? 'opacity-40' : ''}`}>
       {options.map((o) => (
         <button
           key={o.value}
           disabled={disabled}
           onClick={() => onChange(o.value)}
-          className={`press min-h-[44px] flex-1 rounded-lg px-2 text-sm font-semibold ${value === o.value ? 'bg-gold text-black' : 'text-white/70'}`}
+          className={`press min-h-[44px] flex-1 whitespace-nowrap rounded-full px-2 text-[14px] font-bold ${value === o.value ? 'bg-white text-ink shadow-sm' : 'text-ink/55'}`}
         >
           {o.label}
         </button>

@@ -1,5 +1,5 @@
 import { createInitialState, defaultSettings, emptyLeaks, emptyStats, sanitizeSettings, STATE_VERSION } from '../engine/gameReducer';
-import { isValidBet, MIN_BET_CENTS, normalizeBet, RULESETS } from '../engine/rules';
+import { isValidBet, MIN_BET_CENTS, normalizeBet, RULESET_IDS, RULESETS } from '../engine/rules';
 import { LEAK_CATEGORIES, type Card, type GameState, type PlayerHand } from '../engine/types';
 
 export const STORAGE_KEY = 'vegas-blackjack:state';
@@ -105,8 +105,12 @@ function normalizeFields(s: GameState): GameState {
     const l = (s.stats?.leaks as Record<string, unknown> | undefined)?.[c];
     if (isObj(l) && isInt(l.count) && typeof l.cents === 'number') leaks[c] = { count: l.count, cents: l.cents };
   }
+  // 6:5 is no longer offered: an old 6:5 save moves to the main floor between rounds.
+  const live = !!s.round && !s.round.complete;
+  const rulesId = RULESET_IDS.includes(s.rulesId) || live ? s.rulesId : 'mainFloor';
   return {
     ...s,
+    rulesId,
     shoe: { ...s.shoe, burn: isInt(s.shoe.burn) ? s.shoe.burn : 0 },
     settings: sanitizeSettings({ ...defaultSettings(), ...s.settings }),
     stats: { ...stats, leaks },

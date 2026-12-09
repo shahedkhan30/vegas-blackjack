@@ -21,7 +21,7 @@ export function InsuranceModal({ state, onDecide, clockMs, clockTotalMs }: Props
   const ins = offer.insuranceCents;
   const bjWin = blackjackWinCents(hand.betCents, rulesOf(state));
   const guided = state.settings.trainingMode === 'guided';
-  const neutral = 'press min-h-[50px] rounded-xl bg-white/[0.09] text-[15px] font-extrabold tracking-wide text-white disabled:opacity-35';
+  const neutral = 'press min-h-[50px] short:min-h-[44px] rounded-full bg-white text-[15px] font-bold text-ink shadow-[inset_0_0_0_1px_#e2e2e2] disabled:opacity-35';
   const copy = offer.evenMoney
     ? `${fmtUsd(hand.betCents)} now, or play for ${fmtUsd(bjWin)}`
     : offer.playerNatural
@@ -29,25 +29,25 @@ export function InsuranceModal({ state, onDecide, clockMs, clockTotalMs }: Props
       : 'Pays 2:1 if the dealer has blackjack';
   // Kept no taller than the action bar (clock folded into the top edge) so the player's hand stays in view on a 553px-tall screen.
   return (
-    <div className="slide-up relative overflow-hidden rounded-2xl border border-gold/35 bg-[#0f1714] px-2.5 pb-2.5 pt-2 shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
+    <div className="slide-up relative overflow-hidden rounded-[24px] bg-white px-3 pb-3 pt-2.5 shadow-[0_-6px_24px_rgba(0,0,0,0.1)]">
       {clockMs !== null && <ShotClockStrip ms={clockMs} total={clockTotalMs} />}
       <div className="mb-1.5 text-center">
-        <div className="font-serif text-[15px] leading-5 text-gold">{offer.evenMoney ? 'Even Money?' : 'Insurance?'}</div>
-        <div className="text-[11.5px] leading-[15px] text-white/60">{copy}</div>
+        <div className="wide text-[17px] font-black leading-6 text-ink">{offer.evenMoney ? 'Even Money?' : 'Insurance?'}</div>
+        <div className="text-[12.5px] leading-4 text-ink/60">{copy}</div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-          <button onClick={() => onDecide(false)} className={guided ? 'press min-h-[50px] rounded-xl bg-gradient-to-b from-emerald-600 to-emerald-800 px-1 text-[12.5px] font-extrabold leading-tight text-white' : neutral}>
+          <button onClick={() => onDecide(false)} className={guided ? 'press min-h-[50px] short:min-h-[44px] rounded-full bg-ink px-1 text-[13px] font-bold leading-tight text-white' : neutral}>
             {guided ? (
               <>
-                NO INSURANCE
-                <span className="block text-[10px] font-semibold opacity-80">(RECOMMENDED BY MATH)</span>
+                No insurance
+                <span className="block text-[10.5px] font-semibold opacity-70">Best move</span>
               </>
             ) : (
-              'DECLINE'
+              'Decline'
             )}
           </button>
-          <button onClick={() => onDecide(true)} disabled={!offer.affordable} className={guided ? `${neutral} text-white/70` : neutral}>
-            {offer.evenMoney ? 'EVEN MONEY' : `INSURANCE (${fmtUsd(ins)})`}
+          <button onClick={() => onDecide(true)} disabled={!offer.affordable} className={guided ? `${neutral} text-ink/60` : neutral}>
+            {offer.evenMoney ? 'Even money' : `Insurance ${fmtUsd(ins)}`}
           </button>
       </div>
     </div>

@@ -9,8 +9,8 @@ export const BET_STEP_CENTS: Cents = 5_000;
 export const RULESETS: Record<RulesetId, Rules> = {
   highLimit: {
     id: 'highLimit',
-    name: 'Vegas High-Limit',
-    short: '3:2 · stands soft 17 · surrender',
+    name: 'High-limit',
+    short: 'Dealer stands on 17 · surrender',
     decks: 6,
     penetration: 0.75,
     hitSoft17: false,
@@ -23,8 +23,8 @@ export const RULESETS: Record<RulesetId, Rules> = {
   },
   mainFloor: {
     id: 'mainFloor',
-    name: 'Strip Main Floor',
-    short: '3:2 · hits soft 17',
+    name: 'Main floor',
+    short: 'Dealer hits soft 17',
     decks: 6,
     penetration: 0.75,
     hitSoft17: true,
@@ -51,7 +51,8 @@ export const RULESETS: Record<RulesetId, Rules> = {
   },
 };
 
-export const RULESET_IDS: readonly RulesetId[] = ['highLimit', 'mainFloor', 'sixFive'];
+/** Tables offered in Settings. The 6:5 ruleset stays in the engine (old saves, tests) but is no longer offered. */
+export const RULESET_IDS: readonly RulesetId[] = ['highLimit', 'mainFloor'];
 
 /** Natural payout, rounded down to the cent like a casino rounding down to chips. */
 export function blackjackWinCents(betCents: Cents, rules: Rules): Cents {

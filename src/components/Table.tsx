@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { availableMoves, rulesOf, tableView, type TableView } from '../engine/gameReducer';
 import { totalLabel } from '../engine/hand';
 import { fmtShort, fmtUsd } from '../engine/money';
@@ -18,7 +18,6 @@ interface Props {
   viewportW: number;
   onDismissCoach: () => void;
   onBetTap: () => void;
-  onOpenDrill: () => void;
   bettingEditable: boolean;
   /** Short table message (shuffle, reset). Sits over the felt rule text: clear of the shoe row, the bet circle and the cards. */
   toast?: string | null;
@@ -27,7 +26,7 @@ interface Props {
 /** Toast lifetime; matches .toast-life in index.css. */
 export const TOAST_MS = 3200;
 
-export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, onOpenDrill, bettingEditable, toast = null }: Props) {
+export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTap, bettingEditable, toast = null }: Props) {
   const rules = rulesOf(state);
   const roundId = state.round?.id ?? 0;
   const settled = !!state.round?.complete && !reveal.animating;
@@ -41,21 +40,11 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
   const flag = pro ? indexFlag(state, view) : null;
 
   return (
-    <div className="felt relative flex min-h-0 flex-1 flex-col">
+    <div className="felt felt-table relative mx-3 mb-3 mt-1 flex min-h-0 flex-1 flex-col short:mb-2 short:mt-0">
       {/* Dealer zone */}
-      <div className="relative flex-none px-3 pt-1.5">
+      <div className="relative z-10 flex-none px-4 pt-3 short:pt-2">
         <div className="flex h-7 items-center justify-between gap-1.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <button
-              onClick={onOpenDrill}
-              disabled={reveal.animating}
-              aria-label="Tough Hands Drill"
-              className="press relative flex h-7 min-w-[48px] shrink-0 items-center justify-center rounded-full border border-gold/50 bg-black/30 px-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-[''] active:bg-gold/20 disabled:opacity-40"
-            >
-              Drill
-            </button>
-            {pro && <CountHud view={view} />}
-          </div>
+          <div className="flex min-w-0 items-center gap-1.5">{pro && <CountHud view={view} />}</div>
           <ShoeMeter dealt={view.dealtCount} cutAt={state.shoe.cutAt} total={state.shoe.cards.length} live={!!state.round && !settled} />
         </div>
         <div className="mt-1 flex flex-col items-center">
@@ -87,13 +76,13 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
       </div>
 
       {/* Mid felt: rule arc, bet circle, coach card */}
-      <div className="relative flex min-h-[96px] flex-1 flex-col">
-        <FeltArc text={rules.feltArc} />
+      <div className="relative flex min-h-[96px] flex-1 flex-col short:min-h-[72px]">
+        <FeltPrint text={rules.feltArc} />
         <div className="flex min-h-0 flex-1 items-center justify-center">
           {!coachVisible && <MidCenter state={state} settled={settled} bettingEditable={bettingEditable} onBetTap={onBetTap} />}
         </div>
         {state.coach && (
-          <div className="absolute inset-x-2 top-1 z-20 flex max-h-[calc(100%-8px)] flex-col">
+          <div className="absolute inset-x-3 top-1 z-20 flex max-h-[calc(100%-8px)] flex-col items-center">
             <CoachCard coach={state.coach} onDismiss={onDismissCoach} />
           </div>
         )}
@@ -108,7 +97,7 @@ export function Table({ state, reveal, cardW, viewportW, onDismissCoach, onBetTa
       </div>
 
       {/* Player zone */}
-      <div className="flex-none px-2 pb-2">
+      <div className="flex-none px-3 pb-5 short:pb-3">
         <PlayerHands state={state} cardW={cardW} viewportW={viewportW} settled={settled} hideTotals={hideTotals} />
       </div>
     </div>
@@ -130,10 +119,10 @@ function indexFlag(state: GameState, view: TableView): string | null {
   return play?.label ?? null;
 }
 
-function Pill({ children, tone = 'dark', compact = false }: { children: React.ReactNode; tone?: 'dark' | 'gold'; compact?: boolean }) {
+function Pill({ children, tone = 'dark', compact = false }: { children: React.ReactNode; tone?: 'dark' | 'light' | 'gold'; compact?: boolean }) {
   return (
     <span
-      className={`whitespace-nowrap rounded-full font-bold tabular ${compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[12px]'} ${tone === 'gold' ? 'bg-gold text-black' : 'bg-black/45 text-white/90'}`}
+      className={`whitespace-nowrap rounded-full font-bold tabular ${compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[12px]'} ${tone === 'gold' ? 'bg-gold-soft text-ink' : tone === 'light' ? 'bg-white text-ink shadow-sm' : 'bg-black/35 text-white/90'}`}
     >
       {children}
     </span>
@@ -148,20 +137,23 @@ function Pill({ children, tone = 'dark', compact = false }: { children: React.Re
 function ShoeMeter({ dealt, cutAt, total, live }: { dealt: number; cutAt: number; total: number; live: boolean }) {
   const left = Math.max(0, total - dealt);
   const cutOut = cutAt > 0 && dealt >= cutAt;
-  const fill = total > 0 ? (left / total) * 100 : 0;
-  const cut = total > 0 && cutAt > 0 ? ((total - cutAt) / total) * 100 : 0;
+  const fill = total > 0 ? left / total : 0;
+  const cut = total > 0 && cutAt > 0 ? (total - cutAt) / total : 0;
   const status = cutOut ? (live ? 'Last hand' : 'Shuffle') : `${halfDeckLabel(left)} decks`;
   return (
-    <div className="flex shrink-0 items-center gap-1.5" aria-label={`Shoe: ${left} cards left${cutOut ? ', cut card is out' : ''}`}>
-      <div className="text-right text-[9px] font-semibold uppercase leading-tight tracking-wider text-white/40">
-        Shoe
-        <br />
-        <span className={`whitespace-nowrap normal-case tracking-normal text-[10px] ${cutOut ? 'font-bold text-rose-300' : 'tabular text-white/60'}`}>{status}</span>
+    <div
+      className="flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/95 pl-2.5 pr-3 text-[11.5px] font-bold text-ink shadow-sm"
+      aria-label={`Shoe: ${left} cards left${cutOut ? ', cut card is out' : ''}`}
+    >
+      {/* What's left in the shoe, with the cut card's spot in red. */}
+      <div className="relative h-2 w-7 overflow-hidden rounded-full bg-ink/10" aria-hidden>
+        <div className="h-full origin-left rounded-full bg-felt transition-transform duration-300 ease-(--ease-out)" style={{ transform: `scaleX(${fill})` }} />
+        <div className="absolute inset-y-0 w-[2px] bg-casino-red" style={{ left: `calc(${cut * 100}% - 1px)` }} />
       </div>
-      <div className="relative h-7 w-[46px] overflow-hidden rounded-[5px] border border-gold/40 bg-black/40 p-[3px]">
-        <div className="h-full origin-left rounded-[3px] bg-gradient-to-r from-gold/70 to-gold-soft transition-transform duration-300 ease-(--ease-out)" style={{ transform: `scaleX(${fill / 100})` }} />
-        <div className="absolute inset-y-0 w-[2px] bg-rose-500" style={{ left: `calc(3px + (100% - 6px) * ${cut / 100})` }} title="cut card" />
-      </div>
+      <span className={cutOut ? 'text-casino-red' : 'tabular'}>
+        {!cutOut && <span className="font-semibold text-ink/45">Shoe </span>}
+        {status}
+      </span>
     </div>
   );
 }
@@ -176,26 +168,52 @@ function CountHud({ view }: { view: TableView }) {
   );
 }
 
-function FeltArc({ text }: { text: string }) {
-  const [headline, ...rest] = text.split('  •  ');
+/**
+ * The felt's printed rules, the way a Vegas table prints them: gold lines on gentle concentric arcs
+ * around the player side, the insurance line between two rails. The rails rise into the empty
+ * corners beside the dealer's cards, so the SVG is anchored to the bottom of its slot and overflows up.
+ */
+const ARC_CY = -380;
+function arcPath(r: number, halfSpan: number): string {
+  const y = ARC_CY + Math.sqrt(r * r - halfSpan * halfSpan);
+  return `M ${200 - halfSpan} ${y.toFixed(2)} A ${r} ${r} 0 0 0 ${200 + halfSpan} ${y.toFixed(2)}`;
+}
+
+function FeltPrint({ text }: { text: string }) {
+  const [headline, dealerRule = '', insurance = ''] = text.split('  •  ');
+  const id = useId().replace(/:/g, '');
+  const gold = '#E8C15A';
+  const lines: { r: number; size: number; weight: number; spacing: number; opacity: number; text: string }[] = [
+    { r: 450, size: 16, weight: 800, spacing: 1.2, opacity: 1, text: headline },
+    { r: 465, size: 8.5, weight: 600, spacing: 1.6, opacity: 0.85, text: dealerRule },
+    { r: 487, size: 9.5, weight: 700, spacing: 1.5, opacity: 0.95, text: insurance },
+  ];
   return (
-    <svg viewBox="0 0 400 74" preserveAspectRatio="xMidYMin meet" className="pointer-events-none h-[clamp(36px,7.5dvh,60px)] w-full shrink-0 opacity-85" aria-hidden>
-      <defs>
-        <path id="felt-arc-1" d="M 40 8 Q 200 62 360 8" />
-        <path id="felt-arc-2" d="M 14 22 Q 200 86 386 22" />
-      </defs>
-      <path d="M 6 2 Q 200 66 394 2" fill="none" stroke="#C9A44C" strokeOpacity="0.35" strokeWidth="1" />
-      <text fontSize="13" letterSpacing="2.2" fill="#C9A44C" fontWeight="700" fontFamily="Georgia, serif">
-        <textPath href="#felt-arc-1" startOffset="50%" textAnchor="middle">
-          {headline}
-        </textPath>
-      </text>
-      <text fontSize="8.6" letterSpacing="1.3" fill="#C9A44C" fillOpacity="0.8" fontWeight="600" fontFamily="Georgia, serif">
-        <textPath href="#felt-arc-2" startOffset="50%" textAnchor="middle">
-          {rest.join('  •  ')}
-        </textPath>
-      </text>
-    </svg>
+    <div className="pointer-events-none relative h-[clamp(58px,8.5dvh,70px)] shrink-0 short:h-[50px]" aria-hidden>
+      <svg
+        viewBox="0 0 400 120"
+        preserveAspectRatio="xMidYMax meet"
+        overflow="visible"
+        textRendering="geometricPrecision"
+        className="absolute inset-x-0 bottom-0 w-full short:inset-x-[6%] short:w-[88%]"
+        style={{ aspectRatio: '400 / 120' }}
+      >
+        <defs>
+          {lines.map((l, i) => (
+            <path key={i} id={`${id}-a${i}`} d={arcPath(l.r, 196)} />
+          ))}
+        </defs>
+        <path d={arcPath(474, 200)} fill="none" stroke={gold} strokeOpacity="0.8" strokeWidth="1.3" />
+        <path d={arcPath(497, 200)} fill="none" stroke={gold} strokeOpacity="0.8" strokeWidth="1.3" />
+        {lines.map((l, i) => (
+          <text key={i} fill={gold} fillOpacity={l.opacity} fontSize={l.size} fontWeight={l.weight} letterSpacing={l.spacing}>
+            <textPath href={`#${id}-a${i}`} startOffset="50%" textAnchor="middle">
+              {l.text}
+            </textPath>
+          </text>
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -226,9 +244,9 @@ function MidCenter({ state, settled, bettingEditable, onBetTap }: { state: GameS
       onClick={editable ? onBetTap : undefined}
       disabled={!editable}
       aria-label={editable ? 'Remove $50 from bet' : 'Bet'}
-      className="flex h-[clamp(58px,10.5dvh,78px)] w-[clamp(58px,10.5dvh,78px)] items-center justify-center rounded-full border-2 border-dashed border-gold/45 bg-black/10"
+      className="press-icon flex h-[clamp(54px,8.5dvh,78px)] w-[clamp(54px,8.5dvh,78px)] items-center justify-center rounded-full border-2 border-gold-soft/80 bg-black/5"
     >
-      {amount > 0 ? <ChipStack cents={amount} size={26} /> : <span className="text-[10px] font-bold uppercase tracking-widest text-gold/50">Bet</span>}
+      {amount > 0 ? <ChipStack cents={amount} size={26} /> : <span className="text-[12px] font-bold text-gold-soft/70">Bet</span>}
     </button>
   );
 }
@@ -297,7 +315,7 @@ function PlayerHands({ state, cardW, viewportW, settled, hideTotals }: { state: 
         const showBadge = !!badge && !lastBetHidden;
         const dim = settled && (hand.outcome === 'bust' || hand.outcome === 'lose' || hand.outcome === 'surrender');
         const total = !hideTotals && (
-          <Pill tone={active ? 'gold' : 'dark'} compact={multi}>
+          <Pill tone={active ? 'gold' : 'light'} compact={multi}>
             {totalLabel(hand.cards, hand.done || settled)}
           </Pill>
         );

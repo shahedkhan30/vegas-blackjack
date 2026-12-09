@@ -1,16 +1,25 @@
 @import "tailwindcss";
 
+/* Short phones (iPhone SE with Safari bars is ~553px tall): tighter spacing so the hand stays on the felt. */
+@custom-variant short (@media (max-height: 700px));
+
 @theme {
-  --color-felt: #0b3b2b;
-  --color-felt-dark: #051a13;
+  /* Light casino: a bright room, a green Vegas felt, gold print, black and gold buttons. */
+  --color-page: #f2f2f0;
+  --color-ink: #111111;
+  --color-felt: #0f6640;
+  --color-felt-dark: #0a4d30;
+  --color-rail: #2a1b12;
   --color-gold: #c9a44c;
-  --color-gold-soft: #e3c77e;
-  --color-obsidian: #101614;
+  --color-gold-soft: #e8c15a;
+  --color-gold-ink: #8a6a12;
+  --color-casino-gold: #f2b631;
+  --color-casino-red: #c8102e;
   --color-ivory: #faf8f2;
   --color-crimson: #9f1d2d;
   --color-emerald: #0f7a4f;
-  --font-sans: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
-  --font-serif: "Didot", "Bodoni 72", Georgia, serif;
+  --font-sans: "Archivo Variable", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --font-serif: "Archivo Variable", -apple-system, system-ui, sans-serif;
 }
 
 html,
@@ -22,8 +31,8 @@ body,
 html,
 body {
   margin: 0;
-  background: #030605;
-  color: #f4f1e8;
+  background: #e6e6e3;
+  color: #111111;
   overscroll-behavior: none;
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
@@ -54,7 +63,7 @@ button:disabled {
   cursor: default;
 }
 
-/* One exact mobile viewport. Desktop just centers it on matte black. */
+/* One exact mobile viewport. Desktop just centers it. */
 .app-shell {
   position: relative;
   height: 100dvh;
@@ -69,7 +78,7 @@ button:disabled {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-  background: #051a13;
+  background: var(--color-page);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -83,23 +92,38 @@ button:disabled {
 
 @media (min-width: 431px) {
   .app-shell {
-    box-shadow: 0 0 0 1px rgba(201, 164, 76, 0.25), 0 30px 80px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 30px 80px rgba(0, 0, 0, 0.18);
   }
 }
 
-/* One multi-layer background (noise dots over the emerald spotlight), so no later rule can wipe the gradients. */
-.felt {
-  background-color: #051a13;
-  background-image:
-    radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    radial-gradient(ellipse 90% 70% at 50% 38%, rgba(30, 110, 78, 0.55) 0%, rgba(11, 59, 43, 0) 70%),
-    radial-gradient(ellipse at 50% 45%, #0b3b2b 0%, #082c20 55%, #051a13 100%);
-  background-size: 3px 3px, 100% 100%, 100% 100%;
-  background-repeat: repeat, no-repeat, no-repeat;
+/* Display type: wide Archivo, the signage voice. */
+.wide,
+.font-serif {
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
 }
 
-.obsidian {
-  background: linear-gradient(180deg, #121a17 0%, #0b100e 100%);
+/* Vegas felt: cloth texture over a lit green spotlight, darker toward the rail, gold pinstripe inside the edge.
+   One background-image stack, so no later rule can wipe the gradients. */
+.felt {
+  background-color: var(--color-felt);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 55% at 50% 38%, rgba(40, 160, 100, 0.35) 0%, rgba(15, 102, 64, 0) 70%),
+    radial-gradient(120% 70% at 50% 40%, #178553 0%, #0f6640 55%, #0a4d30 100%);
+  background-size: 3px 3px, 100% 100%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+  box-shadow: inset 0 0 0 1.5px rgba(232, 193, 90, 0.45);
+}
+
+/* The table itself: flat dealer side, round player side, padded leather rail. */
+.felt-table {
+  border-radius: 26px 26px 50% 50% / 26px 26px 16% 16%;
+  box-shadow:
+    inset 0 0 0 7px #0b5233,
+    inset 0 0 0 8.5px rgba(232, 193, 90, 0.7),
+    0 0 0 6px var(--color-rail),
+    0 12px 28px rgba(0, 0, 0, 0.2);
 }
 
 .gold-text {
@@ -225,6 +249,23 @@ button:disabled {
   animation: slide-down 200ms var(--ease-out) both;
 }
 
+/* Coach ticket: prints out of the felt, straightening from -5deg to its resting -1.5deg tilt. */
+@keyframes ticket-in {
+  from {
+    transform: translateY(10px) rotate(-5deg) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) rotate(-1.5deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.ticket-in {
+  transform: rotate(-1.5deg);
+  animation: ticket-in 260ms var(--ease-out) both;
+}
+
 /* Footer panels (insurance) rise from the bottom, where they live. */
 @keyframes slide-up {
   from {
@@ -335,6 +376,7 @@ button:disabled {
   .deal-in,
   .pop-in,
   .slide-down,
+  .ticket-in,
   .slide-up,
   .peek-wiggle {
     animation: fade-in 150ms ease both !important;

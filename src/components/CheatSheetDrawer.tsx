@@ -4,11 +4,11 @@ import { tablesFor, UPCARD_COLUMNS, type Code } from '../strategy/basicStrategy'
 import { Segmented, Sheet } from './Sheet';
 
 const STYLE: Record<string, string> = {
-  H: 'bg-white/90 text-black',
+  H: 'bg-white text-ink shadow-[inset_0_0_0_1px_#d4d4d4]',
   S: 'bg-amber-400 text-black',
   D: 'bg-emerald-500 text-black',
   P: 'bg-sky-500 text-black',
-  R: 'bg-rose-500 text-white',
+  R: 'bg-rose-500 text-ink',
 };
 
 /** Display code: rules-aware (no surrender at the table shows the fallback). */
@@ -34,25 +34,25 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
   const pairRows: [string, Code[]][] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 1].map((v) => [v === 1 ? 'A,A' : v === 10 ? 'T,T' : `${v},${v}`, t.pairs[v]]);
 
   return (
-    <Sheet title="Vegas Weekend Cheat Sheet" onClose={onClose} tall>
+    <Sheet title="Cheat sheet" onClose={onClose} tall>
       <Segmented
         value={tab}
         onChange={setTab}
         options={[
           { value: 'chart', label: 'Strategy' },
           { value: 'signals', label: 'Signals' },
-          { value: 'tables', label: 'Pick a Table' },
+          { value: 'tables', label: 'Pick a table' },
         ]}
       />
       {tab === 'chart' && (
         <div className="mt-3">
-          <div className="mb-2 text-center text-[11px] text-white/50">
+          <div className="mb-2 text-center text-[11px] text-ink/55">
             {rules.name} · {rules.short}
           </div>
           <Grid title="Hard" rows={hardRows} rules={rules} />
           <Grid title="Soft" rows={softRows} rules={rules} />
           <Grid title="Pairs" rows={pairRows} rules={rules} />
-          <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10.5px] text-white/65">
+          <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10.5px] text-ink/65">
             <Legend cls={STYLE.H} t="H" label="Hit" />
             <Legend cls={STYLE.S} t="S" label="Stand" />
             <Legend cls={STYLE.D} t="D" label="Double else hit" />
@@ -61,7 +61,7 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
             {rules.lateSurrender && <Legend cls={STYLE.R} t="R" label="Surrender else hit" />}
             {rules.hitSoft17 && rules.lateSurrender && <Legend cls={STYLE.R} t="Rs" label="Surrender else stand" />}
           </div>
-          <p className="mt-3 text-center text-[11px] text-white/50">Never take insurance or even money. Always split A,A and 8,8. Never split 10s or 5s.</p>
+          <p className="mt-3 text-center text-[11px] text-ink/55">Never take insurance or even money. Always split A,A and 8,8. Never split 10s or 5s.</p>
         </div>
       )}
       {tab === 'signals' && (
@@ -74,12 +74,12 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
             ['Surrender', 'Say "surrender" clearly and draw a line behind your bet. Say it before any other move.'],
             ['Insurance', 'Dealer asks first. Say "no insurance" or wave it off. You decline every time.'],
           ].map(([a, b]) => (
-            <li key={a} className="rounded-xl bg-white/[0.04] p-3">
-              <div className="font-bold text-gold">{a}</div>
-              <div className="text-white/70">{b}</div>
+            <li key={a} className="rounded-xl bg-white p-3">
+              <div className="font-bold text-gold-ink">{a}</div>
+              <div className="text-ink/70">{b}</div>
             </li>
           ))}
-          <li className="text-center text-[11px] text-white/45">Hand signals keep the cameras happy: dealers act on the signal, not your words.</li>
+          <li className="text-center text-[11px] text-ink/55">Hand signals keep the cameras happy: dealers act on the signal, not your words.</li>
         </ul>
       )}
       {tab === 'tables' && (
@@ -93,12 +93,12 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
             ['Bankroll check.', '$10K = 40 min bets. Keep 2x your bet in reserve so you can always double or split.'],
             ['Flat bet after losses.', 'Raising after a loss is tilt, not strategy.'],
           ].map(([a, b], i) => (
-            <li key={a} className="rounded-xl bg-white/[0.04] p-3">
-              <div className="font-bold text-white">
-                <span className="mr-1.5 text-gold">{i + 1}.</span>
+            <li key={a} className="rounded-xl bg-white p-3">
+              <div className="font-bold text-ink">
+                <span className="mr-1.5 text-gold-ink">{i + 1}.</span>
                 {a}
               </div>
-              <div className="text-white/65">{b}</div>
+              <div className="text-ink/65">{b}</div>
             </li>
           ))}
         </ol>
@@ -110,11 +110,11 @@ export function CheatSheetDrawer({ rules, onClose }: { rules: Rules; onClose: ()
 function Grid({ title, rows, rules }: { title: string; rows: [string, Code[]][]; rules: Rules }) {
   return (
     <div className="mb-3">
-      <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-gold/80">{title}</div>
+      <div className="mb-1 text-[13px] font-bold text-ink/60">{title}</div>
       <div className="grid gap-[2px]" style={{ gridTemplateColumns: '38px repeat(10, minmax(0, 1fr))' }}>
         <div />
         {UPCARD_COLUMNS.map((u) => (
-          <div key={u} className="text-center text-[10px] font-bold text-white/55">
+          <div key={u} className="text-center text-[10px] font-bold text-ink/60">
             {u}
           </div>
         ))}
@@ -129,7 +129,7 @@ function Grid({ title, rows, rules }: { title: string; rows: [string, Code[]][];
 function Row({ label, codes, rules }: { label: string; codes: Code[]; rules: Rules }) {
   return (
     <>
-      <div className="flex items-center text-[11px] font-bold text-white/80">{label}</div>
+      <div className="flex items-center text-[11px] font-bold text-ink/80">{label}</div>
       {codes.map((code, i) => {
         const d = display(code, rules);
         return (

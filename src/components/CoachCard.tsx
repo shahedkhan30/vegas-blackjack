@@ -6,7 +6,10 @@ export function costOf(evLine: string): string | null {
   return evLine.startsWith('Cost ') ? evLine.slice(5) : null;
 }
 
-/** House Coach, two lines: "HIT, not stand  −$12" then one short reason. The leak tag lives in the Scorecard. */
+/**
+ * House Coach as a printed ticket on the felt: a red stub with what the mistake cost, the right
+ * move, and one short reason. It prints in (ticket-in) and rests at a slight tilt.
+ */
 export function CoachCard({ coach, onDismiss }: { coach: Coach; onDismiss: () => void }) {
   const cost = costOf(coach.evLine);
   return (
@@ -14,27 +17,21 @@ export function CoachCard({ coach, onDismiss }: { coach: Coach; onDismiss: () =>
       key={coach.id}
       role="alert"
       aria-label={`${coach.verdict}. ${coach.anchor} ${coach.evLine}`}
-      className="slide-down relative flex min-h-[44px] flex-col justify-center rounded-xl border border-amber-400/50 bg-[#1a0f0c]/95 py-1.5 pl-3 pr-11 shadow-[0_8px_30px_rgba(0,0,0,0.55)]"
+      className="ticket-in relative flex w-full max-w-[360px] overflow-hidden rounded-2xl bg-white text-ink shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
     >
-      <button
-        onClick={onDismiss}
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/60 active:text-white"
-        aria-label="Dismiss coach card"
-      >
+      <div className="flex min-w-[72px] max-w-[104px] shrink-0 items-center justify-center border-r-2 border-dashed border-white/40 bg-casino-red px-2.5 text-white">
+        <span className="text-center text-[16px] font-black leading-tight tabular" style={{ fontStretch: '112%' }}>{cost ? `−${cost}` : coach.evLine.length <= 10 ? coach.evLine : '!'}</span>
+      </div>
+      <div className="flex min-h-[56px] min-w-0 flex-1 flex-col justify-center py-2 pl-3 pr-11">
+        <div className="wide text-[17px] font-black leading-tight max-[359px]:text-[15px]">{coach.verdict}</div>
+        <div className="mt-0.5 text-[13px] leading-snug text-ink/65">
+          {coach.blocked && <span className="font-semibold text-ink">Tap {coach.verdict.split(',')[0]} to continue. </span>}
+          {coach.anchor}
+        </div>
+      </div>
+      <button onClick={onDismiss} className="press-icon absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink/45 active:text-ink" aria-label="Dismiss coach card">
         <IconClose />
       </button>
-      <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
-        <span className="text-[15px] font-extrabold leading-tight text-amber-300 max-[359px]:text-[14px]">{coach.verdict}</span>
-        {cost ? (
-          <span className="shrink-0 tabular text-[13px] font-bold text-rose-300">−{cost}</span>
-        ) : (
-          coach.evLine.length <= 16 && <span className="shrink-0 text-[11px] font-semibold text-white/45">{coach.evLine}</span>
-        )}
-      </div>
-      <div className="mt-0.5 text-[12.5px] leading-snug text-white/75">
-        {coach.blocked && <span className="font-semibold text-white">Tap {coach.verdict.split(',')[0]} to continue. </span>}
-        {coach.anchor}
-      </div>
     </div>
   );
 }

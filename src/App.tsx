@@ -139,7 +139,7 @@ export default function App() {
 
   let bottom: React.ReactNode;
   if (revealing) {
-    bottom = <div className="flex h-[56px] items-center justify-center text-[12px] font-bold uppercase tracking-[0.24em] text-white/45">Dealer's turn…</div>;
+    bottom = <div className="flex min-h-[56px] flex-1 items-center justify-center text-[14px] font-semibold text-ink/45">Dealer's turn…</div>;
   } else if (state.phase === 'insurance') {
     bottom = <InsuranceModal state={state} onDecide={decideInsurance} clockMs={clockMs} clockTotalMs={clockTotalMs} />;
   } else if (state.phase === 'playing') {
@@ -157,6 +157,7 @@ export default function App() {
         displayCashCents={shownCash}
         cheatDisabled={cheatDisabled}
         sheetsLocked={revealing}
+        onDrill={() => openSheet('drill')}
         onScore={() => openSheet('score')}
         onCheat={() => !cheatDisabled && openSheet('cheat')}
         onSettings={() => openSheet('settings')}
@@ -168,11 +169,11 @@ export default function App() {
         viewportW={vp.w}
         onDismissCoach={() => dispatch({ type: 'DISMISS_COACH' })}
         onBetTap={() => setBet(Math.max(0, state.betCents - 5000))}
-        onOpenDrill={() => openSheet('drill')}
         bettingEditable={!revealing && state.phase === 'betting' && (editingBet || !state.round?.complete)}
         toast={toast}
       />
-      <footer className="obsidian relative flex shrink-0 flex-col justify-end border-t border-gold/20 px-3 pb-2 pt-2">{bottom}</footer>
+      {/* A floor under the footer so the felt doesn't jump as the controls change between deal, play and reveal. */}
+      <footer className="relative flex min-h-[128px] shrink-0 flex-col justify-end px-4 pb-3 pt-1 short:min-h-0 short:pb-2">{bottom}</footer>
 
 
       {sheet === 'settings' && (

@@ -17,6 +17,12 @@ const LABEL: Record<DrillChoice, string> = {
   decline: 'DECLINE',
 };
 
+/** HIT and STAND keep their table colors in the drill, so the habit carries over. */
+const CHOICE_STYLE: Partial<Record<DrillChoice, string>> = {
+  hit: 'bg-casino-red text-white',
+  stand: 'bg-ink text-white',
+};
+
 /** Tough Hands Drill: isolated from the $10K bankroll. */
 export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameState; rules: Rules; onClose: () => void; onResult: (correct: boolean, leakCents: number) => void }) {
   const rng = useMemo(() => xoshiro128ss(cryptoEntropy()), []);
@@ -48,23 +54,23 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
   const insuranceLabel = prompt === 'Even Money?' ? 'EVEN MONEY' : 'INSURANCE';
 
   return (
-    <Sheet title="Tough Hands Drill" onClose={onClose} tall>
-      <div className="mb-2 flex justify-between gap-2 whitespace-nowrap text-[11px] text-white/50">
-        <span className="truncate">{rules.name} · bankroll untouched</span>
+    <Sheet title="Tough hands" onClose={onClose} tall>
+      <div className="mb-2 flex justify-between gap-2 whitespace-nowrap px-1 text-[12.5px] text-ink/55">
+        <span className="truncate">{rules.name} · no money at risk</span>
         <span className="tabular">
           Run {session.right}/{session.tries} · All {state.drill.correct}/{state.drill.attempts}
         </span>
       </div>
-      <div className="felt rounded-2xl border border-gold/25 px-3 py-2.5">
+      <div className="felt rounded-[24px] px-3 py-3">
         <div className="flex flex-col items-center">
-          <div className="mb-1 text-[10px] uppercase tracking-[0.2em] text-white/40">Dealer</div>
+          <div className="mb-1 text-[12px] font-semibold text-white/55">Dealer</div>
           <div className="flex">
             <PlayingCard key={`u${spot.id}`} card={spot.up} width={48} />
             <div style={{ marginLeft: -18 }}>
               <PlayingCard key={`h${spot.id}`} card={spot.up} width={48} faceDown />
             </div>
           </div>
-          <div className="mb-1 mt-2 text-[10px] uppercase tracking-[0.2em] text-white/40">You</div>
+          <div className="mb-1 mt-2 text-[12px] font-semibold text-white/55">You</div>
           <div className="flex">
             {spot.cards.map((c, i) => (
               <div key={`${spot.id}-${i}`} style={{ marginLeft: i ? -26 : 0 }}>
@@ -72,17 +78,17 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
               </div>
             ))}
           </div>
-          <div className="mt-2 font-serif text-[18px] text-gold">{prompt}</div>
+          <div className="wide mt-2 text-[20px] font-black text-gold-soft">{prompt}</div>
         </div>
       </div>
 
-      <div className={`mt-2.5 grid gap-1.5 ${choices.length === 4 || choices.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <div className={`mt-3 grid gap-2 ${choices.length === 4 || choices.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {choices.map((c) => (
           <button
             key={c}
             onClick={() => choose(c)}
             disabled={!!result}
-            className="press min-h-[52px] rounded-xl bg-white/[0.09] text-[14px] font-extrabold tracking-wide text-white disabled:opacity-50"
+            className={`press min-h-[56px] rounded-full text-[15px] font-black disabled:opacity-50 ${c === 'hit' || c === 'stand' ? 'wide' : ''} ${CHOICE_STYLE[c] ?? 'bg-white text-ink shadow-[inset_0_0_0_1px_#e2e2e2]'}`}
           >
             {c === 'insurance' ? insuranceLabel : LABEL[c]}
           </button>
@@ -90,21 +96,21 @@ export function DrillDrawer({ state, rules, onClose, onResult }: { state: GameSt
       </div>
 
       {result && (
-        <div ref={resultRef} className={`pop-in mt-3 rounded-xl border p-3 ${result.correct ? 'border-emerald-400/40 bg-emerald-500/10' : 'border-amber-400/40 bg-[#1a0f0c]'}`}>
+        <div ref={resultRef} className={`pop-in mt-3 rounded-2xl p-3 ${result.correct ? 'bg-emerald-50 shadow-[inset_0_0_0_1px_rgba(4,120,87,0.25)]' : 'bg-white'}`}>
           {result.correct ? (
-            <div className="text-[14px] font-bold text-emerald-300">
+            <div className="text-[15px] font-bold text-emerald-700">
               Correct: {result.chosenLabel}{result.sharp ? ` · ${result.sharp.text.replace('Sharp play · ', '')}` : ''}
             </div>
           ) : (
             <>
               <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
-                <span className="text-[15px] font-extrabold text-amber-300 max-[359px]:text-[14px]">{result.copy?.verdict}</span>
-                {result.copy && costOf(result.copy.evLine) && <span className="tabular text-[13px] font-bold text-rose-300">−{costOf(result.copy.evLine)}</span>}
+                <span className="wide text-[17px] font-black text-ink max-[359px]:text-[15px]">{result.copy?.verdict}</span>
+                {result.copy && costOf(result.copy.evLine) && <span className="tabular text-[14px] font-bold text-rose-700">−{costOf(result.copy.evLine)}</span>}
               </div>
-              <div className="mt-0.5 text-[12.5px] text-white/75">{result.copy?.anchor}</div>
+              <div className="mt-0.5 text-[13px] text-ink/65">{result.copy?.anchor}</div>
             </>
           )}
-          <button onClick={next} className="press mt-3 min-h-[52px] w-full rounded-xl bg-gold text-[16px] font-extrabold text-black">
+          <button onClick={next} className="press wide mt-3 min-h-[56px] w-full rounded-full bg-felt text-[17px] font-black text-white">
             NEXT HAND
           </button>
         </div>

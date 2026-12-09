@@ -1,3 +1,4 @@
+import { IconDouble, IconSplit, IconSurrender } from './Icons';
 import type { MoveAvailability } from '../engine/gameReducer';
 import type { PlayerMove } from '../engine/types';
 
@@ -10,46 +11,54 @@ interface Props {
   clockTotalMs: number;
 }
 
-const base = 'press relative flex flex-col items-center justify-center rounded-xl font-extrabold tracking-wide';
+/** Reasons that only say the move doesn't apply to this hand: the pill is hidden instead of greyed out. */
+const NOT_THIS_HAND = new Set(['Not a pair', 'Not offered', 'After split', 'First 2 cards', '2 cards only', 'Split Aces', 'No resplit Aces', 'No DAS']);
 
+/**
+ * Doubles, splits and surrender sit above as small pills (only the ones this hand can use; a pill
+ * you can't afford stays, dimmed, with what it needs). HIT and STAND own the thumb zone.
+ */
 export function ActionBar({ avail, onMove, hint, clockMs, clockTotalMs }: Props) {
-  const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-soft ring-offset-2 ring-offset-[#0b100e]' : '');
-  const secondary: { m: PlayerMove; label: string }[] = [
-    { m: 'double', label: 'DOUBLE' },
-    { m: 'split', label: 'SPLIT' },
-    { m: 'surrender', label: 'SURRENDER' },
+  const ring = (m: PlayerMove) => (hint === m ? 'ring-[3px] ring-gold-soft ring-offset-2 ring-offset-page' : '');
+  const secondary: { m: PlayerMove; label: string; Icon: typeof IconDouble }[] = [
+    { m: 'double', label: 'Double', Icon: IconDouble },
+    { m: 'split', label: 'Split', Icon: IconSplit },
+    { m: 'surrender', label: 'Surrender', Icon: IconSurrender },
   ];
+  const shown = secondary.filter(({ m }) => avail[m].ok || !NOT_THIS_HAND.has(avail[m].reason ?? ''));
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5 short:gap-2">
       {clockMs !== null && <ShotClockBar ms={clockMs} total={clockTotalMs} />}
-      <div className="grid grid-cols-3 gap-1.5">
-        {secondary.map(({ m, label }) => {
+      <div className="flex min-h-[44px] items-center justify-center gap-2 short:min-h-[40px]">
+        {shown.map(({ m, label, Icon }) => {
           const a = avail[m];
           return (
             <button
               key={m}
               onClick={() => onMove(m)}
               disabled={!a.ok}
-              className={`${base} min-h-[50px] bg-white/[0.08] text-[13px] text-white disabled:bg-white/[0.03] disabled:text-white/30 ${ring(m)}`}
+              aria-label={a.ok ? label : `${label}: ${a.reason}`}
+              className={`press flex min-h-[44px] items-center gap-2 rounded-full bg-white pl-4 pr-5 short:min-h-[40px] text-[15px] font-bold text-ink shadow-[inset_0_0_0_1px_#e2e2e2] disabled:text-ink/35 ${ring(m)}`}
             >
+              <Icon />
               {label}
-              {!a.ok && a.reason && <span className="mt-0.5 text-[9.5px] font-semibold tracking-normal text-white/35">{a.reason}</span>}
+              {!a.ok && a.reason && <span className="text-[11px] font-semibold text-rose-700/80">{a.reason}</span>}
             </button>
           );
         })}
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => onMove('hit')}
           disabled={!avail.hit.ok}
-          className={`${base} min-h-[60px] bg-gradient-to-b from-emerald-600 to-emerald-800 text-[19px] text-white shadow-[0_6px_18px_rgba(16,122,79,0.35)] disabled:opacity-40 ${ring('hit')}`}
+          className={`press wide min-h-[62px] rounded-full bg-casino-red short:min-h-[54px] text-[22px] font-black text-white shadow-[0_6px_16px_rgba(200,16,46,0.3)] disabled:opacity-40 ${ring('hit')}`}
         >
           HIT
         </button>
         <button
           onClick={() => onMove('stand')}
           disabled={!avail.stand.ok}
-          className={`${base} min-h-[60px] bg-gradient-to-b from-rose-700 to-rose-900 text-[19px] text-white shadow-[0_6px_18px_rgba(159,29,45,0.35)] disabled:opacity-40 ${ring('stand')}`}
+          className={`press wide min-h-[62px] rounded-full bg-ink short:min-h-[54px] text-[22px] font-black text-white shadow-[0_6px_16px_rgba(0,0,0,0.25)] disabled:opacity-40 ${ring('stand')}`}
         >
           STAND
         </button>
@@ -63,11 +72,11 @@ export function ShotClockBar({ ms, total }: { ms: number; total: number }) {
   const late = ms === 0;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
         <div className={`h-full origin-left rounded-full ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ transform: `scaleX(${pct})`, transition: 'transform 100ms linear' }} />
       </div>
-      <span className={`w-[92px] text-right text-[11px] font-bold tabular ${late ? 'text-rose-400' : 'text-white/60'}`}>
-        {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}
+      <span className={`w-[110px] text-right text-[12px] font-bold tabular ${late ? 'text-rose-700' : 'text-ink/55'}`}>
+        {late ? 'Dealer waiting' : `${Math.ceil(ms / 1000)}s`}
       </span>
     </div>
   );
@@ -79,11 +88,11 @@ export function ShotClockStrip({ ms, total }: { ms: number; total: number }) {
   const late = ms === 0;
   return (
     <>
-      <div className="absolute inset-x-0 top-0 h-[3px] bg-white/10">
+      <div className="absolute inset-x-0 top-0 h-[3px] bg-ink/10">
         <div className={`h-full origin-left ${pct > 0.3 ? 'bg-gold' : 'bg-rose-500'}`} style={{ transform: `scaleX(${pct})`, transition: 'transform 100ms linear' }} />
       </div>
-      <span className={`absolute right-2.5 top-2 text-[11px] font-bold tabular ${late ? 'text-rose-400' : 'text-white/60'}`}>
-        {late ? 'DEALER WAITING' : `${Math.ceil(ms / 1000)}s`}
+      <span className={`absolute right-2.5 top-2 text-[11px] font-bold tabular ${late ? 'text-rose-700' : 'text-ink/55'}`}>
+        {late ? 'Dealer waiting' : `${Math.ceil(ms / 1000)}s`}
       </span>
     </>
   );
